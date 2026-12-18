@@ -293,7 +293,7 @@
         "driverMass_kg": 65,
         "gearRatio": 3.5,
         "gearEfficiency": 0.95,
-        "tireDiameter_mm": 280,
+        "tireDiameter_mm": 276,
         "rollingResistance": 0.015,
         "dragCoefficient": 0.8,
         "frontalArea_m2": 0.6,
