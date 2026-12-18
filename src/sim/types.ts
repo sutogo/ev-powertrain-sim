@@ -13,6 +13,11 @@ export interface Motor {
   baseSpeed_rpm: number;
   /** 最高回転数 [rpm]。定格電圧での値 */
   maxSpeed_rpm: number;
+  /**
+   * 任意：無負荷時の回転数定数 Kv [rpm/V]。与えた場合、電圧で決まる最高回転数を Kv×端子電圧 とし、
+   * 機械的な最高回転数（maxSpeed_rpm）と小さい方を使う。省略時は最高回転数を「端子電圧/定格電圧」の比で下げる。
+   */
+  noLoadSpeedPerVolt_rpmPerV?: number;
   /** 定格電圧 [V]。電圧補正の基準 */
   ratedVoltage_V: number;
   /** 許容最大電圧 [V]。超えると警告 */
@@ -28,6 +33,8 @@ export interface Motor {
    */
   torqueCurve?: [number, number][];
   note?: string;
+  /** 値の出典（URL） */
+  source?: string;
 }
 
 export interface Inverter {
@@ -41,13 +48,17 @@ export interface Inverter {
   efficiency: number;
   mass_kg: number;
   note?: string;
+  /** 値の出典（URL） */
+  source?: string;
 }
 
 export interface Battery {
   id: string;
   name: string;
-  /** 開放電圧 [V]（第1段階は直線加速中一定とみなす） */
+  /** 開放電圧 [V]（第1段階は直線加速中一定とみなす。セルの公称電圧×直列数を代表値とする） */
   openCircuitVoltage_V: number;
+  /** 満充電電圧 [V]。インバータ・モータの電圧上限のチェックに使う（省略時は開放電圧） */
+  chargeVoltage_V?: number;
   /** 放電終止電圧 [V]。端子電圧がこれを下回らないよう電流を制限する */
   minVoltage_V: number;
   capacity_Ah: number;
@@ -57,6 +68,8 @@ export interface Battery {
   maxDischargeCurrent_A: number;
   mass_kg: number;
   note?: string;
+  /** 値の出典（URL） */
+  source?: string;
 }
 
 export interface Vehicle {

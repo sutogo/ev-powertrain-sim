@@ -18,14 +18,17 @@ export function checkConfig(cfg: SimConfig, result: SimResult): CheckItem[] {
   const { motor, inverter, battery, profile } = cfg;
   const out: CheckItem[] = [];
   const voc = battery.openCircuitVoltage_V;
+  // 上限のチェックは満充電電圧で行う（省略時は開放電圧）
+  const vFull = battery.chargeVoltage_V ?? voc;
+  const fullLabel = battery.chargeVoltage_V != null ? "満充電電圧" : "開放電圧";
   const d = derive(cfg);
 
   // 1. バッテリ電圧とインバータ入力電圧範囲
-  if (voc > inverter.maxInputVoltage_V) {
+  if (vFull > inverter.maxInputVoltage_V) {
     out.push({
       level: "error",
       title: "バッテリ電圧がインバータの入力上限を超える",
-      detail: `開放電圧 ${f0(voc)} V ＞ インバータ上限 ${f0(inverter.maxInputVoltage_V)} V。インバータが壊れる組み合わせ。`,
+      detail: `${fullLabel} ${f0(vFull)} V ＞ インバータ上限 ${f0(inverter.maxInputVoltage_V)} V。インバータが壊れる組み合わせ。`,
     });
   } else if (voc < inverter.minInputVoltage_V) {
     out.push({
@@ -38,16 +41,16 @@ export function checkConfig(cfg: SimConfig, result: SimResult): CheckItem[] {
     out.push({
       level: "ok",
       title: "バッテリ電圧はインバータの入力範囲内",
-      detail: `開放電圧 ${f0(voc)} V、走行中の最低 ${f0(vMinRun)} V（範囲 ${f0(inverter.minInputVoltage_V)}〜${f0(inverter.maxInputVoltage_V)} V）。`,
+      detail: `${fullLabel} ${f0(vFull)} V、開放電圧 ${f0(voc)} V、走行中の最低 ${f0(vMinRun)} V（範囲 ${f0(inverter.minInputVoltage_V)}〜${f0(inverter.maxInputVoltage_V)} V）。`,
     });
   }
 
   // 2. バッテリ電圧とモータ電圧
-  if (voc > motor.maxVoltage_V) {
+  if (vFull > motor.maxVoltage_V) {
     out.push({
       level: "error",
       title: "バッテリ電圧がモータの許容電圧を超える",
-      detail: `開放電圧 ${f0(voc)} V ＞ モータ許容 ${f0(motor.maxVoltage_V)} V。`,
+      detail: `${fullLabel} ${f0(vFull)} V ＞ モータ許容 ${f0(motor.maxVoltage_V)} V。`,
     });
   } else if (voc < motor.ratedVoltage_V * 0.9) {
     const k = voc / motor.ratedVoltage_V;
@@ -60,7 +63,7 @@ export function checkConfig(cfg: SimConfig, result: SimResult): CheckItem[] {
     out.push({
       level: "ok",
       title: "バッテリ電圧はモータの電圧に合っている",
-      detail: `開放電圧 ${f0(voc)} V、モータ定格 ${f0(motor.ratedVoltage_V)} V／許容 ${f0(motor.maxVoltage_V)} V。`,
+      detail: `開放電圧 ${f0(voc)} V（${fullLabel} ${f0(vFull)} V）、モータ定格 ${f0(motor.ratedVoltage_V)} V／許容 ${f0(motor.maxVoltage_V)} V。`,
     });
   }
 

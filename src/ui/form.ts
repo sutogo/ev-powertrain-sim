@@ -54,6 +54,7 @@ const MOTOR_FIELDS: FieldDef<Motor>[] = [
   { key: "baseSpeed_rpm", label: "基底回転数", unit: "rpm", step: 100, hint: "定トルク域から定出力域に移る回転数" },
   { key: "maxSpeed_rpm", label: "最高回転数", unit: "rpm", step: 100 },
   { key: "ratedVoltage_V", label: "定格電圧", unit: "V", step: 1 },
+  { key: "noLoadSpeedPerVolt_rpmPerV", label: "無負荷Kv", unit: "rpm/V", step: 0.1, nullable: true, hint: "あれば 最高回転数 = min(機械的上限, Kv×端子電圧)。空欄なら定格電圧比で下げる" },
   { key: "maxVoltage_V", label: "許容電圧", unit: "V", step: 1 },
   { key: "peakCurrent_A", label: "ピーク電流", unit: "Arms", step: 10, hint: "最大トルク時の相電流。トルク定数 Kt = 最大トルク / ピーク電流" },
   { key: "efficiency", label: "効率", step: 0.01 },
@@ -67,7 +68,8 @@ const INVERTER_FIELDS: FieldDef<Inverter>[] = [
   { key: "mass_kg", label: "質量", unit: "kg", step: 0.5 },
 ];
 const BATTERY_FIELDS: FieldDef<Battery>[] = [
-  { key: "openCircuitVoltage_V", label: "開放電圧", unit: "V", step: 0.1 },
+  { key: "openCircuitVoltage_V", label: "開放電圧", unit: "V", step: 0.1, hint: "公称電圧×直列数を代表値とする。走行中は一定とみなす" },
+  { key: "chargeVoltage_V", label: "満充電電圧", unit: "V", step: 0.1, nullable: true, hint: "インバータ・モータの電圧上限のチェックに使う。空欄なら開放電圧で判定" },
   { key: "minVoltage_V", label: "放電終止電圧", unit: "V", step: 0.1 },
   { key: "capacity_Ah", label: "容量", unit: "Ah", step: 1 },
   { key: "internalResistance_ohm", label: "内部抵抗", unit: "Ω", step: 0.005 },
@@ -182,7 +184,16 @@ export function renderForm(root: HTMLElement, state: AppState, onChange: () => v
   root.replaceChildren();
 
   // ---- 部品 ----
-  const note = (text?: string) => (text ? h("p", { class: "note" }, text) : document.createTextNode(""));
+  const note = (part: { note?: string; source?: string }, extra?: string) => {
+    const p = h("p", { class: "note" });
+    if (extra) p.append(h("strong", {}, extra), " ");
+    if (part.note) p.append(part.note);
+    if (part.source) {
+      const a = h("a", { href: part.source, target: "_blank", rel: "noopener noreferrer" }, "出典");
+      p.append(" ", a);
+    }
+    return p.childNodes.length ? p : document.createTextNode("");
+  };
   root.append(
     section(
       "モータ",
@@ -190,7 +201,7 @@ export function renderForm(root: HTMLElement, state: AppState, onChange: () => v
         state.motor = clone(p);
         rerender();
       }),
-      note(state.motor.note),
+      note(state.motor, state.motor.torqueCurve ? "トルク曲線データを使用中（基底回転数・最高回転数の欄は使われない。最大トルクはトルク定数の計算にだけ使う）。" : undefined),
       numberFields(state.motor, MOTOR_FIELDS, onChange),
     ),
     section(
@@ -199,7 +210,7 @@ export function renderForm(root: HTMLElement, state: AppState, onChange: () => v
         state.inverter = clone(p);
         rerender();
       }),
-      note(state.inverter.note),
+      note(state.inverter),
       numberFields(state.inverter, INVERTER_FIELDS, onChange),
     ),
     section(
@@ -208,7 +219,7 @@ export function renderForm(root: HTMLElement, state: AppState, onChange: () => v
         state.battery = clone(p);
         rerender();
       }),
-      note(state.battery.note),
+      note(state.battery),
       numberFields(state.battery, BATTERY_FIELDS, onChange),
     ),
   );

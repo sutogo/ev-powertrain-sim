@@ -155,3 +155,39 @@ describe("バッテリ上限", () => {
     expect(derive(cfg).maxBattPower_W).toBeCloseTo((50 * 50) / (4 * 0.05), 6);
   });
 });
+
+describe("カタログデータ", () => {
+  it("トルク曲線を線形補間し、最後の点の回転数を超えない", () => {
+    const cfg = ideal({
+      motor: { torqueCurve: [[1000, 10], [2000, 5], [3000, 0.5]], maxSpeed_rpm: 3000 },
+      vehicle: { gearRatio: 5 },
+      settings: { distance_m: 300 },
+    });
+    const r = simulate(cfg);
+    for (const s of r.samples) expect(s.motorSpeed_rpm).toBeLessThanOrEqual(3000);
+    // 1500 rpm では 7.5 Nm
+    const near = r.samples.find((s) => s.motorSpeed_rpm > 1500 && s.limit !== "grip")!;
+    expect(near.motorTorque_Nm).toBeCloseTo(10 - (5 * (near.motorSpeed_rpm - 1000)) / 1000, 1);
+  });
+
+  it("満充電電圧でインバータ上限を判定する", () => {
+    const cfg = ideal({ battery: { openCircuitVoltage_V: 90, chargeVoltage_V: 110 }, inverter: { maxInputVoltage_V: 100 } });
+    const items = checkConfig(cfg, simulate(cfg));
+    expect(items.some((c) => c.level === "error" && c.title.includes("入力上限"))).toBe(true);
+  });
+});
+
+describe("電圧補正", () => {
+  it("Kv があると最高回転数は min(機械的上限, Kv×電圧) になる", () => {
+    const cfg = ideal({
+      motor: { baseSpeed_rpm: 1000, maxSpeed_rpm: 6000, ratedVoltage_V: 600, noLoadSpeedPerVolt_rpmPerV: 10 },
+      battery: { openCircuitVoltage_V: 300 },
+      vehicle: { gearRatio: 5 },
+      settings: { distance_m: 2000, voltageCorrection: true },
+    });
+    const r = simulate(cfg);
+    const maxRpm = Math.max(...r.samples.map((s) => s.motorSpeed_rpm));
+    expect(maxRpm).toBeLessThanOrEqual(3000 + 1e-6); // 10 rpm/V × 300 V
+    expect(maxRpm).toBeGreaterThan(2900);
+  });
+});

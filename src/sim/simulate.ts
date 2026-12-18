@@ -102,13 +102,23 @@ export function curveTorque(
     const mechMax = pts[pts.length - 1][0];
     if (rpm >= mechMax) return { torque: 0, region: "overspeed" };
     const r = rpm / k; // 電圧補正：回転数軸を伸縮
-    const torque = interp(pts, r);
+    let torque = interp(pts, r);
     const peak = Math.max(...pts.map((p) => p[1]));
+    // 曲線の最後の点の手前 2% で 0 まで絞る（基底・最高回転数のモデルと同じく、陽解法で行き過ぎないように）
+    const taperStart = mechMax * 0.98;
+    if (rpm > taperStart) {
+      torque *= (mechMax - rpm) / (mechMax - taperStart);
+      return { torque, region: "overspeed" };
+    }
     return { torque, region: torque >= peak * 0.999 ? "torqueCurve" : "powerRegion" };
   }
 
-  const base = m.baseSpeed_rpm * k;
-  const max = m.maxSpeed_rpm * Math.min(k, 1);
+  // 最高回転数：Kv があれば「Kv×電圧」と機械的な上限の小さい方、無ければ定格電圧比で下げる
+  const vNow = k * m.ratedVoltage_V;
+  const max = m.noLoadSpeedPerVolt_rpmPerV
+    ? Math.min(m.maxSpeed_rpm, m.noLoadSpeedPerVolt_rpmPerV * vNow)
+    : m.maxSpeed_rpm * Math.min(k, 1);
+  const base = Math.min(m.baseSpeed_rpm * k, max);
   // 最高回転数の直前 2% でトルクを0まで絞る（陽解法で最高回転数付近が振動しないように）
   const taperStart = max * 0.98;
   if (rpm >= max) return { torque: 0, region: "overspeed" };

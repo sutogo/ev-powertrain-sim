@@ -1,35 +1,67 @@
 {
-  "_comment": "すべて仮の値。カタログ値が手に入ったら差し替える。category は部品リストのグループ分けに使う（kart / formula）。",
+  "_comment": "市販品はデータシート・販売ページの値（2026-12-19 調査、出典は source）。名前が「仮：」の部品は仮の値。読み取れなかった値や仮定した値は note に書いてある。詳しくは docs/部品データの出典.md。",
   "motors": [
     {
-      "id": "kart-bldc-48v-5kw",
+      "id": "golden-hpm5000b-48v",
       "category": "kart",
-      "name": "仮：BLDC 48V 5kW級",
+      "name": "Golden Motor HPM5000B（48V・空冷BLDC）",
       "type": "BLDC",
-      "peakTorque_Nm": 25,
-      "baseSpeed_rpm": 3000,
-      "maxSpeed_rpm": 5000,
+      "peakTorque_Nm": 24.1,
+      "baseSpeed_rpm": 2388,
+      "maxSpeed_rpm": 4389,
       "ratedVoltage_V": 48,
       "maxVoltage_V": 60,
-      "peakCurrent_A": 250,
-      "efficiency": 0.88,
+      "peakCurrent_A": 231,
+      "efficiency": 0.86,
       "mass_kg": 11,
-      "note": "電動カート用の空冷BLDCを想定した仮の値"
+      "torqueCurve": [
+        [2388, 24.12],
+        [2563, 23.09],
+        [2705, 22.29],
+        [2994, 20.8],
+        [3206, 19.5],
+        [3350, 17.95],
+        [3501, 14.39],
+        [3647, 10.92],
+        [3826, 7.68],
+        [4021, 4.81],
+        [4204, 2.42],
+        [4389, 0.36]
+      ],
+      "note": "トルク曲線はメーカーの48V試験データ（約47.4V、直流約176Aで頭打ち）。2388rpm未満は試験範囲外のため24.1Nm一定とみなす。効率は定格点の86%。ピーク電流は無負荷回転数（約4400rpm@48V）から推定したKt≈0.104Nm/Aで逆算した推定値。許容電圧60Vは仮定（48V版の上限が未記載）。",
+      "source": "https://cdn.shopify.com/s/files/1/0694/1582/9749/files/GM-HPM5KW-48V-Test-Data.pdf"
     },
     {
-      "id": "kart-im-48v-4kw",
+      "id": "hpevs-ac20-48v",
       "category": "kart",
-      "name": "仮：誘導モータ 48V 4kW級",
+      "name": "HPEVS AC-20（48V・誘導モータ）",
       "type": "IM",
-      "peakTorque_Nm": 35,
-      "baseSpeed_rpm": 2000,
-      "maxSpeed_rpm": 6000,
+      "peakTorque_Nm": 111,
+      "baseSpeed_rpm": 2237,
+      "maxSpeed_rpm": 5100,
       "ratedVoltage_V": 48,
-      "maxVoltage_V": 72,
-      "peakCurrent_A": 300,
-      "efficiency": 0.85,
-      "mass_kg": 18,
-      "note": "1年生プロジェクト（誘導モータ＋MWINV系）を想定した仮の値"
+      "maxVoltage_V": 60,
+      "peakCurrent_A": 650,
+      "efficiency": 0.88,
+      "mass_kg": 27.2,
+      "note": "キット資料の「最大650A、ピーク26kW・111Nm、5100rpmまで」から。基底回転数は 26kW÷111Nm で算出。機械的な最高回転数は10,000rpmだが48Vでは5100rpmで打ち切った。効率は最高効率88%。質量60lb。",
+      "source": "https://cdn.shopify.com/s/files/1/0595/0600/0040/files/Curtis_1236SE-5621_HPEVS_AC-20_Brushless_AC_Motor_Kit_-_48_Volt_-_CANEV.pdf"
+    },
+    {
+      "id": "motenergy-me1507",
+      "category": "kart",
+      "name": "Motenergy ME1507（24〜100V・PMSM）",
+      "type": "PMSM",
+      "peakTorque_Nm": 120,
+      "baseSpeed_rpm": 3820,
+      "maxSpeed_rpm": 6000,
+      "ratedVoltage_V": 100,
+      "maxVoltage_V": 100,
+      "peakCurrent_A": 600,
+      "efficiency": 0.92,
+      "mass_kg": 21.4,
+      "note": "データシート（2018）：最大トルク120Nm、ピーク600Arms、ピーク出力48kW@600A（100V）、Kt 0.22Nm/A。基底回転数は 48kW÷120Nm で算出（100V時）。48Vでは電圧補正で約半分になる。最高回転数はデータシート8000rpm、販売店の推奨6000rpmの低い方。",
+      "source": "https://www.e-kart.fr/images/stories/technique/motenergy/ME1507-Motor-Data-2018.pdf"
     },
     {
       "id": "kart-bldc-36v-1kw",
@@ -47,19 +79,38 @@
       "note": "子ども用カートを想定した小型モータの仮の値"
     },
     {
-      "id": "fsae-pmsm-400v-80kw",
+      "id": "emrax-228-mv-lc",
       "category": "formula",
-      "name": "仮：PMSM 400V 80kW級",
+      "name": "EMRAX 228 MV（液冷）",
       "type": "PMSM",
       "peakTorque_Nm": 220,
-      "baseSpeed_rpm": 3500,
-      "maxSpeed_rpm": 5500,
-      "ratedVoltage_V": 400,
-      "maxVoltage_V": 600,
-      "peakCurrent_A": 340,
-      "efficiency": 0.94,
-      "mass_kg": 12.5,
-      "note": "学生フォーミュラで使われるアキシャルギャップ型クラスを想定した仮の値"
+      "baseSpeed_rpm": 5382,
+      "maxSpeed_rpm": 6500,
+      "noLoadSpeedPerVolt_rpmPerV": 15.53,
+      "ratedVoltage_V": 630,
+      "maxVoltage_V": 630,
+      "peakCurrent_A": 360,
+      "efficiency": 0.96,
+      "mass_kg": 13.5,
+      "note": "データシート v1.7：ピーク220Nm、ピーク124kW@5500rpm（630V時）、Kt 0.64Nm/Arms、ピーク360Arms、限界回転数6500rpm。基底回転数は 124kW÷220Nm で算出。効率は最高効率96%（定数モデルなので楽観的）。 無負荷Kv 15.53rpm/V（データシート）。",
+      "source": "https://emrax.com/wp-content/uploads/2025/03/EMRAX-228_datasheet_v1.7.pdf"
+    },
+    {
+      "id": "emrax-228-hv-lc",
+      "category": "formula",
+      "name": "EMRAX 228 HV（液冷）",
+      "type": "PMSM",
+      "peakTorque_Nm": 220,
+      "baseSpeed_rpm": 4514,
+      "maxSpeed_rpm": 6500,
+      "noLoadSpeedPerVolt_rpmPerV": 10.14,
+      "ratedVoltage_V": 830,
+      "maxVoltage_V": 830,
+      "peakCurrent_A": 235,
+      "efficiency": 0.96,
+      "mass_kg": 13.5,
+      "note": "データシート v1.7：ピーク220Nm、ピーク104kW@4500rpm（830V時）、Kt 0.98Nm/Arms、ピーク235Arms。基底回転数は 104kW÷220Nm で算出。学生フォーミュラの400V級パックでは基底回転数が半分程度になる。 無負荷Kv 10.14rpm/V（データシート）。",
+      "source": "https://emrax.com/wp-content/uploads/2025/03/EMRAX-228_datasheet_v1.7.pdf"
     },
     {
       "id": "fsae-pmsm-300v-40kw",
@@ -79,6 +130,30 @@
   ],
   "inverters": [
     {
+      "id": "ezkontrol-a48500",
+      "category": "kart",
+      "name": "EZkontrol EZ-A48500（48V/500A）",
+      "minInputVoltage_V": 0,
+      "maxInputVoltage_V": 72,
+      "maxCurrent_A": 500,
+      "efficiency": 0.95,
+      "mass_kg": 2,
+      "note": "Golden MotorがHPM5000B（48V）に推奨。最大相電流500A、定格相電流200A、最大バス電流250A。最大電圧72Vは同じ48V系の表の記載。入力電圧の下限は未記載（0 = チェックしない）。効率95%と質量2kgは仮定。",
+      "source": "https://goldenmotor.bike/products/ezkontrol-48-volt-universal-bldc-controller"
+    },
+    {
+      "id": "curtis-1236se-5621",
+      "category": "kart",
+      "name": "Curtis 1236SE-5621（AC-20キット付属）",
+      "minInputVoltage_V": 0,
+      "maxInputVoltage_V": 60,
+      "maxCurrent_A": 650,
+      "efficiency": 0.95,
+      "mass_kg": 3,
+      "note": "AC-20キット資料の「最大650A」「最大入力60V」から。単体の定格表は未確認（同系列の1236SE-567Xは36〜48V・2分定格600Armsとの情報あり）。入力電圧の下限は未記載（0 = チェックしない）。効率と質量は仮定。",
+      "source": "https://cdn.shopify.com/s/files/1/0595/0600/0040/files/Curtis_1236SE-5621_HPEVS_AC-20_Brushless_AC_Motor_Kit_-_48_Volt_-_CANEV.pdf"
+    },
+    {
       "id": "kart-mwinv-48v-300a",
       "category": "kart",
       "name": "仮：MWINV系相当 48V/300A",
@@ -87,17 +162,7 @@
       "maxCurrent_A": 300,
       "efficiency": 0.95,
       "mass_kg": 3,
-      "note": "MWINV系の実際の定格は未確認。カタログ値に差し替えること"
-    },
-    {
-      "id": "kart-ctrl-48v-150a",
-      "category": "kart",
-      "name": "仮：汎用BLDCコントローラ 48V/150A",
-      "minInputVoltage_V": 36,
-      "maxInputVoltage_V": 60,
-      "maxCurrent_A": 150,
-      "efficiency": 0.95,
-      "mass_kg": 2
+      "note": "MWINV系の仕様は公開情報から見つからなかった。手元の資料の値に差し替えること"
     },
     {
       "id": "kart-ctrl-36v-60a",
@@ -110,27 +175,59 @@
       "mass_kg": 1
     },
     {
-      "id": "fsae-inv-400v-300a",
+      "id": "cascadia-cm200dx",
       "category": "formula",
-      "name": "仮：400V/300A インバータ",
-      "minInputVoltage_V": 200,
-      "maxInputVoltage_V": 450,
-      "maxCurrent_A": 300,
+      "name": "Cascadia Motion CM200DX",
+      "minInputVoltage_V": 50,
+      "maxInputVoltage_V": 480,
+      "maxCurrent_A": 740,
       "efficiency": 0.97,
-      "mass_kg": 7
+      "mass_kg": 6.75,
+      "note": "メーカー一覧：ピーク740Arms、連続300Arms、公称400VDC、6.75kg。入力電圧範囲50〜480VDCは販売店の記載。効率は仮定。",
+      "source": "https://www.cascadiamotion.com/inverters"
     },
     {
-      "id": "fsae-inv-600v-450a",
+      "id": "cascadia-pm100dx",
       "category": "formula",
-      "name": "仮：600V/450A インバータ",
-      "minInputVoltage_V": 250,
-      "maxInputVoltage_V": 600,
-      "maxCurrent_A": 450,
+      "name": "Cascadia Motion PM100DX",
+      "minInputVoltage_V": 160,
+      "maxInputVoltage_V": 360,
+      "maxCurrent_A": 300,
       "efficiency": 0.97,
-      "mass_kg": 9
+      "mass_kg": 8.62,
+      "note": "販売店記載：連続300Arms、160〜360VDC、約8.62kg（販売終了品）。ピーク電流は未記載のため連続値を上限にした（控えめ）。効率は仮定。",
+      "source": "https://evwest.com/controller-cascadia-rinehart-pm100dxdz-100kw-ac-motor-controller"
     }
   ],
   "batteries": [
+    {
+      "id": "eve-lf105-16s1p",
+      "category": "kart",
+      "name": "EVE LF105 16S1P（LiFePO4・51.2V 105Ah）",
+      "openCircuitVoltage_V": 51.2,
+      "chargeVoltage_V": 58.4,
+      "minVoltage_V": 40,
+      "capacity_Ah": 105,
+      "internalResistance_ohm": 0.016,
+      "maxDischargeCurrent_A": 105,
+      "mass_kg": 38,
+      "note": "セル（データシート）：105Ah、3.2V公称、3.65V/2.5V、交流インピーダンス≦0.5mΩ、最大放電1C、1.98kg。パック値＝セル×16直列。内部抵抗は直流≒交流の2倍とみなした推定。最大放電は連続1C（パルス3Cの記載あり）。質量はセル合計×1.2（ケース・BMS・配線の見込み）。",
+      "source": "https://files.batteryjunction.com/frontend/files/EVE/EVE-LF105-Datasheet.pdf"
+    },
+    {
+      "id": "eve-lf105-16s2p",
+      "category": "kart",
+      "name": "EVE LF105 16S2P（LiFePO4・51.2V 210Ah）",
+      "openCircuitVoltage_V": 51.2,
+      "chargeVoltage_V": 58.4,
+      "minVoltage_V": 40,
+      "capacity_Ah": 210,
+      "internalResistance_ohm": 0.008,
+      "maxDischargeCurrent_A": 210,
+      "mass_kg": 76,
+      "note": "16S1Pを2並列にした構成。前提は16S1Pと同じ。放電能力は倍になるが質量も倍。",
+      "source": "https://files.batteryjunction.com/frontend/files/EVE/EVE-LF105-Datasheet.pdf"
+    },
     {
       "id": "kart-pb-48v-50ah",
       "category": "kart",
@@ -144,17 +241,6 @@
       "note": "中古カートEV化でまず手に入りやすい構成の仮の値"
     },
     {
-      "id": "kart-lfp-16s-60ah",
-      "category": "kart",
-      "name": "仮：LiFePO4 16S 60Ah（51V）",
-      "openCircuitVoltage_V": 53.3,
-      "minVoltage_V": 40,
-      "capacity_Ah": 60,
-      "internalResistance_ohm": 0.03,
-      "maxDischargeCurrent_A": 180,
-      "mass_kg": 22
-    },
-    {
       "id": "kart-li-10s-20ah",
       "category": "kart",
       "name": "仮：Li-ion 10S 20Ah（36V）",
@@ -166,26 +252,32 @@
       "mass_kg": 6
     },
     {
-      "id": "fsae-li-100s",
+      "id": "molicel-p42a-96s5p",
       "category": "formula",
-      "name": "仮：Li-ion 100S 18Ah（約6.8kWh）",
-      "openCircuitVoltage_V": 380,
-      "minVoltage_V": 300,
-      "capacity_Ah": 18,
-      "internalResistance_ohm": 0.3,
-      "maxDischargeCurrent_A": 250,
-      "mass_kg": 45
+      "name": "Molicel P42A 96S5P（345.6V 21Ah・約7.3kWh）",
+      "openCircuitVoltage_V": 345.6,
+      "chargeVoltage_V": 403.2,
+      "minVoltage_V": 240,
+      "capacity_Ah": 21,
+      "internalResistance_ohm": 0.34,
+      "maxDischargeCurrent_A": 225,
+      "mass_kg": 40.3,
+      "note": "セル：4.2Ah（最小4.0Ah）、3.6V公称、4.2V/2.5V、最大放電45A（温度監視つき。連続値ではないとの指摘もある）、約70g。内部抵抗は第三者のベンチテストの約17.7mΩ。パック値＝セル×96直列×5並列。質量はセル合計×1.2。データシートの本文は読み取れず、値は販売店とベンチテストの記載による。",
+      "source": "https://www.18650batterystore.com/products/molicel-p42a"
     },
     {
-      "id": "fsae-li-140s",
+      "id": "molicel-p42a-84s5p",
       "category": "formula",
-      "name": "仮：Li-ion 140S 13.5Ah（約7kWh）",
-      "openCircuitVoltage_V": 520,
-      "minVoltage_V": 420,
-      "capacity_Ah": 13.5,
-      "internalResistance_ohm": 0.45,
-      "maxDischargeCurrent_A": 200,
-      "mass_kg": 48
+      "name": "Molicel P42A 84S5P（302.4V 21Ah・約6.4kWh）",
+      "openCircuitVoltage_V": 302.4,
+      "chargeVoltage_V": 352.8,
+      "minVoltage_V": 210,
+      "capacity_Ah": 21,
+      "internalResistance_ohm": 0.297,
+      "maxDischargeCurrent_A": 225,
+      "mass_kg": 35.3,
+      "note": "満充電352.8VでPM100DX（上限360V）に収まる直列数。前提は96S5Pと同じ。",
+      "source": "https://www.18650batterystore.com/products/molicel-p42a"
     }
   ],
   "presets": [
@@ -193,13 +285,13 @@
       "id": "kart",
       "name": "電動カート",
       "bodyStyle": "kart",
-      "motorId": "kart-im-48v-4kw",
-      "inverterId": "kart-mwinv-48v-300a",
-      "batteryId": "kart-lfp-16s-60ah",
+      "motorId": "golden-hpm5000b-48v",
+      "inverterId": "ezkontrol-a48500",
+      "batteryId": "eve-lf105-16s1p",
       "vehicle": {
         "chassisMass_kg": 75,
         "driverMass_kg": 65,
-        "gearRatio": 6,
+        "gearRatio": 3.5,
         "gearEfficiency": 0.95,
         "tireDiameter_mm": 280,
         "rollingResistance": 0.015,
@@ -207,9 +299,12 @@
         "frontalArea_m2": 0.6,
         "tireFriction": 0.9,
         "drivenAxleLoadFraction": 0.6,
-        "inertiaFactor": 1.0
+        "inertiaFactor": 1
       },
-      "sprocket": { "drive": 11, "driven": 66 },
+      "sprocket": {
+        "drive": 12,
+        "driven": 42
+      },
       "distance_m": 50,
       "profiles": [
         {
@@ -234,9 +329,9 @@
       "id": "formula",
       "name": "学生フォーミュラEV",
       "bodyStyle": "formula",
-      "motorId": "fsae-pmsm-400v-80kw",
-      "inverterId": "fsae-inv-400v-300a",
-      "batteryId": "fsae-li-100s",
+      "motorId": "emrax-228-mv-lc",
+      "inverterId": "cascadia-cm200dx",
+      "batteryId": "molicel-p42a-96s5p",
       "vehicle": {
         "chassisMass_kg": 170,
         "driverMass_kg": 68,
@@ -248,9 +343,12 @@
         "frontalArea_m2": 1.1,
         "tireFriction": 1.4,
         "drivenAxleLoadFraction": 0.55,
-        "inertiaFactor": 1.0
+        "inertiaFactor": 1
       },
-      "sprocket": { "drive": 12, "driven": 48 },
+      "sprocket": {
+        "drive": 12,
+        "driven": 48
+      },
       "distance_m": 75,
       "profiles": [
         {

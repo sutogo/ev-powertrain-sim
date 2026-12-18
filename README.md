@@ -26,7 +26,7 @@ npm run build    # dist/ に静的ファイル。そのまま静的ホスティ�
 | 場所 | 中身 |
 | --- | --- |
 | `src/sim/` | 計算部。画面に依存しない。`simulate.ts`（運動方程式・電気的制限）、`checks.ts`（整合チェック）、`measured.ts`（実測CSVとの比較・結果のCSV書き出し） |
-| `src/data/parts.json` | 部品データとプリセット。**値はすべて仮**。カタログ値に差し替える |
+| `src/data/parts.json` | 部品データとプリセット。市販品はデータシート等の値（出典は [docs/部品データの出典.md](docs/部品データの出典.md)）。名前が「仮：」の部品は仮の値 |
 | `src/ui/` | 入力フォーム、グラフ、走行アニメーション |
 | `samples/measured_example.csv` | 実測CSVの書式の例（架空のデータ） |
 
