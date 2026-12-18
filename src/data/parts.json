@@ -1,0 +1,275 @@
+{
+  "_comment": "すべて仮の値。カタログ値が手に入ったら差し替える。category は部品リストのグループ分けに使う（kart / formula）。",
+  "motors": [
+    {
+      "id": "kart-bldc-48v-5kw",
+      "category": "kart",
+      "name": "仮：BLDC 48V 5kW級",
+      "type": "BLDC",
+      "peakTorque_Nm": 25,
+      "baseSpeed_rpm": 3000,
+      "maxSpeed_rpm": 5000,
+      "ratedVoltage_V": 48,
+      "maxVoltage_V": 60,
+      "peakCurrent_A": 250,
+      "efficiency": 0.88,
+      "mass_kg": 11,
+      "note": "電動カート用の空冷BLDCを想定した仮の値"
+    },
+    {
+      "id": "kart-im-48v-4kw",
+      "category": "kart",
+      "name": "仮：誘導モータ 48V 4kW級",
+      "type": "IM",
+      "peakTorque_Nm": 35,
+      "baseSpeed_rpm": 2000,
+      "maxSpeed_rpm": 6000,
+      "ratedVoltage_V": 48,
+      "maxVoltage_V": 72,
+      "peakCurrent_A": 300,
+      "efficiency": 0.85,
+      "mass_kg": 18,
+      "note": "1年生プロジェクト（誘導モータ＋MWINV系）を想定した仮の値"
+    },
+    {
+      "id": "kart-bldc-36v-1kw",
+      "category": "kart",
+      "name": "仮：BLDC 36V 1kW級",
+      "type": "BLDC",
+      "peakTorque_Nm": 6,
+      "baseSpeed_rpm": 3000,
+      "maxSpeed_rpm": 4000,
+      "ratedVoltage_V": 36,
+      "maxVoltage_V": 48,
+      "peakCurrent_A": 60,
+      "efficiency": 0.85,
+      "mass_kg": 4,
+      "note": "子ども用カートを想定した小型モータの仮の値"
+    },
+    {
+      "id": "fsae-pmsm-400v-80kw",
+      "category": "formula",
+      "name": "仮：PMSM 400V 80kW級",
+      "type": "PMSM",
+      "peakTorque_Nm": 220,
+      "baseSpeed_rpm": 3500,
+      "maxSpeed_rpm": 5500,
+      "ratedVoltage_V": 400,
+      "maxVoltage_V": 600,
+      "peakCurrent_A": 340,
+      "efficiency": 0.94,
+      "mass_kg": 12.5,
+      "note": "学生フォーミュラで使われるアキシャルギャップ型クラスを想定した仮の値"
+    },
+    {
+      "id": "fsae-pmsm-300v-40kw",
+      "category": "formula",
+      "name": "仮：PMSM 300V 40kW級",
+      "type": "PMSM",
+      "peakTorque_Nm": 120,
+      "baseSpeed_rpm": 3200,
+      "maxSpeed_rpm": 6500,
+      "ratedVoltage_V": 300,
+      "maxVoltage_V": 450,
+      "peakCurrent_A": 250,
+      "efficiency": 0.93,
+      "mass_kg": 10,
+      "note": "小出力構成の仮の値"
+    }
+  ],
+  "inverters": [
+    {
+      "id": "kart-mwinv-48v-300a",
+      "category": "kart",
+      "name": "仮：MWINV系相当 48V/300A",
+      "minInputVoltage_V": 36,
+      "maxInputVoltage_V": 72,
+      "maxCurrent_A": 300,
+      "efficiency": 0.95,
+      "mass_kg": 3,
+      "note": "MWINV系の実際の定格は未確認。カタログ値に差し替えること"
+    },
+    {
+      "id": "kart-ctrl-48v-150a",
+      "category": "kart",
+      "name": "仮：汎用BLDCコントローラ 48V/150A",
+      "minInputVoltage_V": 36,
+      "maxInputVoltage_V": 60,
+      "maxCurrent_A": 150,
+      "efficiency": 0.95,
+      "mass_kg": 2
+    },
+    {
+      "id": "kart-ctrl-36v-60a",
+      "category": "kart",
+      "name": "仮：小型コントローラ 36V/60A",
+      "minInputVoltage_V": 24,
+      "maxInputVoltage_V": 48,
+      "maxCurrent_A": 60,
+      "efficiency": 0.94,
+      "mass_kg": 1
+    },
+    {
+      "id": "fsae-inv-400v-300a",
+      "category": "formula",
+      "name": "仮：400V/300A インバータ",
+      "minInputVoltage_V": 200,
+      "maxInputVoltage_V": 450,
+      "maxCurrent_A": 300,
+      "efficiency": 0.97,
+      "mass_kg": 7
+    },
+    {
+      "id": "fsae-inv-600v-450a",
+      "category": "formula",
+      "name": "仮：600V/450A インバータ",
+      "minInputVoltage_V": 250,
+      "maxInputVoltage_V": 600,
+      "maxCurrent_A": 450,
+      "efficiency": 0.97,
+      "mass_kg": 9
+    }
+  ],
+  "batteries": [
+    {
+      "id": "kart-pb-48v-50ah",
+      "category": "kart",
+      "name": "仮：鉛蓄電池 12V 50Ah ×4直（48V）",
+      "openCircuitVoltage_V": 51,
+      "minVoltage_V": 42,
+      "capacity_Ah": 50,
+      "internalResistance_ohm": 0.06,
+      "maxDischargeCurrent_A": 250,
+      "mass_kg": 64,
+      "note": "中古カートEV化でまず手に入りやすい構成の仮の値"
+    },
+    {
+      "id": "kart-lfp-16s-60ah",
+      "category": "kart",
+      "name": "仮：LiFePO4 16S 60Ah（51V）",
+      "openCircuitVoltage_V": 53.3,
+      "minVoltage_V": 40,
+      "capacity_Ah": 60,
+      "internalResistance_ohm": 0.03,
+      "maxDischargeCurrent_A": 180,
+      "mass_kg": 22
+    },
+    {
+      "id": "kart-li-10s-20ah",
+      "category": "kart",
+      "name": "仮：Li-ion 10S 20Ah（36V）",
+      "openCircuitVoltage_V": 38,
+      "minVoltage_V": 30,
+      "capacity_Ah": 20,
+      "internalResistance_ohm": 0.08,
+      "maxDischargeCurrent_A": 40,
+      "mass_kg": 6
+    },
+    {
+      "id": "fsae-li-100s",
+      "category": "formula",
+      "name": "仮：Li-ion 100S 18Ah（約6.8kWh）",
+      "openCircuitVoltage_V": 380,
+      "minVoltage_V": 300,
+      "capacity_Ah": 18,
+      "internalResistance_ohm": 0.3,
+      "maxDischargeCurrent_A": 250,
+      "mass_kg": 45
+    },
+    {
+      "id": "fsae-li-140s",
+      "category": "formula",
+      "name": "仮：Li-ion 140S 13.5Ah（約7kWh）",
+      "openCircuitVoltage_V": 520,
+      "minVoltage_V": 420,
+      "capacity_Ah": 13.5,
+      "internalResistance_ohm": 0.45,
+      "maxDischargeCurrent_A": 200,
+      "mass_kg": 48
+    }
+  ],
+  "presets": [
+    {
+      "id": "kart",
+      "name": "電動カート",
+      "bodyStyle": "kart",
+      "motorId": "kart-im-48v-4kw",
+      "inverterId": "kart-mwinv-48v-300a",
+      "batteryId": "kart-lfp-16s-60ah",
+      "vehicle": {
+        "chassisMass_kg": 75,
+        "driverMass_kg": 65,
+        "gearRatio": 6,
+        "gearEfficiency": 0.95,
+        "tireDiameter_mm": 280,
+        "rollingResistance": 0.015,
+        "dragCoefficient": 0.8,
+        "frontalArea_m2": 0.6,
+        "tireFriction": 0.9,
+        "drivenAxleLoadFraction": 0.6,
+        "inertiaFactor": 1.0
+      },
+      "sprocket": { "drive": 11, "driven": 66 },
+      "distance_m": 50,
+      "profiles": [
+        {
+          "id": "adult",
+          "name": "大人用（制限なし）",
+          "motorCurrentLimit_A": null,
+          "torqueLimit_Nm": null,
+          "batteryPowerLimit_kW": null,
+          "speedLimit_kmh": null
+        },
+        {
+          "id": "child",
+          "name": "子ども用",
+          "motorCurrentLimit_A": 100,
+          "torqueLimit_Nm": 10,
+          "batteryPowerLimit_kW": 2,
+          "speedLimit_kmh": 20
+        }
+      ]
+    },
+    {
+      "id": "formula",
+      "name": "学生フォーミュラEV",
+      "bodyStyle": "formula",
+      "motorId": "fsae-pmsm-400v-80kw",
+      "inverterId": "fsae-inv-400v-300a",
+      "batteryId": "fsae-li-100s",
+      "vehicle": {
+        "chassisMass_kg": 170,
+        "driverMass_kg": 68,
+        "gearRatio": 4,
+        "gearEfficiency": 0.95,
+        "tireDiameter_mm": 520,
+        "rollingResistance": 0.018,
+        "dragCoefficient": 1.2,
+        "frontalArea_m2": 1.1,
+        "tireFriction": 1.4,
+        "drivenAxleLoadFraction": 0.55,
+        "inertiaFactor": 1.0
+      },
+      "sprocket": { "drive": 12, "driven": 48 },
+      "distance_m": 75,
+      "profiles": [
+        {
+          "id": "full",
+          "name": "制限なし",
+          "motorCurrentLimit_A": null,
+          "torqueLimit_Nm": null,
+          "batteryPowerLimit_kW": null,
+          "speedLimit_kmh": null
+        },
+        {
+          "id": "rule80",
+          "name": "大会想定：バッテリ出力80kW（規則は要確認）",
+          "motorCurrentLimit_A": null,
+          "torqueLimit_Nm": null,
+          "batteryPowerLimit_kW": 80,
+          "speedLimit_kmh": null
+        }
+      ]
+    }
+  ]
+}

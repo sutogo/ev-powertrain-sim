@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>EVパワートレイン簡易シミュレータ</title>
+  </head>
+  <body>
+    <header class="top">
+      <h1>EVパワートレイン簡易シミュレータ <span class="stage">第1段階：直線加速</span></h1>
+      <nav id="presets" class="tabs" aria-label="プリセット"></nav>
+      <span class="badge" title="src/data/parts.json の値はすべて仮。カタログ値に差し替えること">部品データは仮の値</span>
+    </header>
+
+    <main class="layout">
+      <aside id="form" class="panel" aria-label="入力"></aside>
+
+      <section class="view">
+        <div class="stage-box">
+          <canvas id="track"></canvas>
+          <div id="hud" class="hud"></div>
+          <div class="controls">
+            <button id="play" class="primary">▶ 走らせる</button>
+            <button id="restart" title="最初から">⟲</button>
+            <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="再生位置" />
+            <span id="clock" class="clock">0.00 s</span>
+            <select id="rate" aria-label="再生速度">
+              <option value="0.25">×0.25</option>
+              <option value="0.5">×0.5</option>
+              <option value="1" selected>×1</option>
+              <option value="2">×2</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="results" class="cards"></div>
+        <div id="limits" class="limits"></div>
+
+        <div class="two">
+          <section>
+            <h2>電気的な整合チェック</h2>
+            <ul id="checks" class="checks"></ul>
+          </section>
+          <section>
+            <h2>実測との比較</h2>
+            <div class="measured">
+              <label class="file">CSVを読み込む<input id="csv" type="file" accept=".csv,.txt,.tsv" /></label>
+              <button id="clear-csv" hidden>実測を消す</button>
+              <button id="export">計算結果をCSVで保存</button>
+            </div>
+            <div id="compare" class="compare">
+              <p class="muted">
+                列：<code>time_s, speed_kmh, batt_current_A</code>（任意で <code>distance_m</code>）。見出しの単位で km/h と m/s を見分ける。読み込むとグラフに点で重なり、走行画面に半透明の「実測」車が走る。
+              </p>
+            </div>
+          </section>
+        </div>
+
+        <div class="charts">
+          <figure><figcaption>車速と時間</figcaption><div class="cw"><canvas id="c-speed"></canvas></div></figure>
+          <figure><figcaption>電流と時間</figcaption><div class="cw"><canvas id="c-current"></canvas></div></figure>
+          <figure><figcaption>電力と時間</figcaption><div class="cw"><canvas id="c-power"></canvas></div></figure>
+          <figure><figcaption>バッテリ端子電圧と時間</figcaption><div class="cw"><canvas id="c-voltage"></canvas></div></figure>
+          <figure><figcaption>駆動力と車速（交点が最高速）</figcaption><div class="cw"><canvas id="c-traction"></canvas></div></figure>
+          <figure><figcaption>モータの動作点（トルクと回転数）</figcaption><div class="cw"><canvas id="c-torque"></canvas></div></figure>
+        </div>
+
+        <details class="assume">
+          <summary>計算の前提</summary>
+          <div class="assume-body">
+            <p>車両を質点とみなした前後方向1自由度のモデル。時間刻み Δt の陽解法で積分する。</p>
+            <pre>m·k · dv/dt = F_drive − Crr·m·g − ½·ρ·Cd·A·v²        （k：等価質量係数、既定 1）
+F_drive    = min( T_m·G·η_gear / r ,  μ·m·g·f )        （f：駆動輪荷重比）
+ω_m        = G·v / r
+T_m        = min( 最大トルク曲線(ω_m, V),  Kt·I_inv,  Kt·I_prof,  T_prof,  P_batt,max·η_m·η_inv / ω_m )
+P_batt     = T_m·ω_m / (η_m·η_inv),   V = Voc − I·R,   I = P_batt / V（2次方程式を解く）
+P_batt,max = (Voc − I_lim·R)·I_lim,   I_lim = min( 最大放電電流, (Voc − V_min)/R )</pre>
+            <ul>
+              <li>最大トルク曲線は「最大トルク一定（基底回転数まで）→ 出力一定（最高回転数まで）」。最高回転数の手前 2% でトルクを 0 まで絞る。</li>
+              <li>電圧補正オン：基底回転数をバッテリ端子電圧/定格電圧の比で伸縮する。電圧が定格より低いと最高回転数も下がる（高くても最高回転数は上げない）。</li>
+              <li>トルク定数 Kt = 最大トルク / ピーク電流。モータ相電流はこの Kt で逆算した推定値。</li>
+              <li>V_min はバッテリ放電終止電圧とインバータ最低入力電圧の高い方。開放電圧は走行中一定（SOC の変化は無視）。</li>
+              <li>効率は定数。タイヤの滑り、荷重移動、旋回、回生は扱わない。</li>
+              <li>最高速（長い直線）は、使える駆動力が走行抵抗と釣り合う車速を二分法で求めた値。</li>
+            </ul>
+          </div>
+        </details>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

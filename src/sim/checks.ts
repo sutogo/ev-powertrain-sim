@@ -1,0 +1,169 @@
+// 電気的な整合チェック。企画書「機能範囲」第1段階の3項目に、走らせた結果から分かる注意を加える。
+
+import { derive, evaluate, topSpeed, tractionCurve } from "./simulate";
+import type { SimConfig, SimResult } from "./types";
+
+export type CheckLevel = "error" | "warn" | "info" | "ok";
+
+export interface CheckItem {
+  level: CheckLevel;
+  title: string;
+  detail: string;
+}
+
+const f0 = (x: number) => x.toFixed(0);
+const f1 = (x: number) => x.toFixed(1);
+
+export function checkConfig(cfg: SimConfig, result: SimResult): CheckItem[] {
+  const { motor, inverter, battery, profile } = cfg;
+  const out: CheckItem[] = [];
+  const voc = battery.openCircuitVoltage_V;
+  const d = derive(cfg);
+
+  // 1. バッテリ電圧とインバータ入力電圧範囲
+  if (voc > inverter.maxInputVoltage_V) {
+    out.push({
+      level: "error",
+      title: "バッテリ電圧がインバータの入力上限を超える",
+      detail: `開放電圧 ${f0(voc)} V ＞ インバータ上限 ${f0(inverter.maxInputVoltage_V)} V。インバータが壊れる組み合わせ。`,
+    });
+  } else if (voc < inverter.minInputVoltage_V) {
+    out.push({
+      level: "error",
+      title: "バッテリ電圧がインバータの入力下限に届かない",
+      detail: `開放電圧 ${f0(voc)} V ＜ インバータ下限 ${f0(inverter.minInputVoltage_V)} V。インバータが起動しない。`,
+    });
+  } else {
+    const vMinRun = result.minBattVoltage_V;
+    out.push({
+      level: "ok",
+      title: "バッテリ電圧はインバータの入力範囲内",
+      detail: `開放電圧 ${f0(voc)} V、走行中の最低 ${f0(vMinRun)} V（範囲 ${f0(inverter.minInputVoltage_V)}〜${f0(inverter.maxInputVoltage_V)} V）。`,
+    });
+  }
+
+  // 2. バッテリ電圧とモータ電圧
+  if (voc > motor.maxVoltage_V) {
+    out.push({
+      level: "error",
+      title: "バッテリ電圧がモータの許容電圧を超える",
+      detail: `開放電圧 ${f0(voc)} V ＞ モータ許容 ${f0(motor.maxVoltage_V)} V。`,
+    });
+  } else if (voc < motor.ratedVoltage_V * 0.9) {
+    const k = voc / motor.ratedVoltage_V;
+    out.push({
+      level: "warn",
+      title: "バッテリ電圧がモータ定格より低い",
+      detail: `開放電圧 ${f0(voc)} V は定格 ${f0(motor.ratedVoltage_V)} V の ${f0(k * 100)}%。基底回転数・最高回転数がおよそこの比で下がる${cfg.settings.voltageCorrection ? "（計算に反映済み）" : "（電圧補正オフのため計算には未反映）"}。`,
+    });
+  } else {
+    out.push({
+      level: "ok",
+      title: "バッテリ電圧はモータの電圧に合っている",
+      detail: `開放電圧 ${f0(voc)} V、モータ定格 ${f0(motor.ratedVoltage_V)} V／許容 ${f0(motor.maxVoltage_V)} V。`,
+    });
+  }
+
+  // 3. インバータ出力電流とモータ定格
+  const profileCurrent = profile.motorCurrentLimit_A;
+  const effInvCurrent = Math.min(inverter.maxCurrent_A, profileCurrent ?? Infinity);
+  if (effInvCurrent > motor.peakCurrent_A * 1.001) {
+    out.push({
+      level: "warn",
+      title: "インバータ電流がモータのピーク電流を超えうる",
+      detail: `インバータ上限 ${f0(inverter.maxCurrent_A)} A ＞ モータのピーク ${f0(motor.peakCurrent_A)} A。インバータ側の電流制限をモータに合わせて設定すること（計算ではモータの最大トルクで頭打ちにしている）。`,
+    });
+  } else if (inverter.maxCurrent_A < motor.peakCurrent_A * 0.999) {
+    const T = d.kt * inverter.maxCurrent_A;
+    out.push({
+      level: "info",
+      title: "インバータ電流でモータトルクが頭打ちになる",
+      detail: `インバータ上限 ${f0(inverter.maxCurrent_A)} A ＜ モータのピーク ${f0(motor.peakCurrent_A)} A。最大トルクは ${f1(T)} Nm（モータ最大の ${f0((T / motor.peakTorque_Nm) * 100)}%）。`,
+    });
+  } else {
+    out.push({
+      level: "ok",
+      title: "インバータ電流とモータのピーク電流が合っている",
+      detail: `インバータ上限 ${f0(inverter.maxCurrent_A)} A、モータのピーク ${f0(motor.peakCurrent_A)} A${profileCurrent != null ? `、プロファイル上限 ${f0(profileCurrent)} A` : ""}。`,
+    });
+  }
+
+  // 4. 要求電流とバッテリ放電能力
+  //    バッテリ側の制限を外したときに、モータ・インバータが要求する最大電流を求める
+  const unconstrained: SimConfig = {
+    ...cfg,
+    battery: { ...battery, maxDischargeCurrent_A: 1e9, minVoltage_V: 0 },
+    inverter: { ...inverter, minInputVoltage_V: 0 },
+    profile: { ...profile, batteryPowerLimit_kW: null },
+  };
+  const vTop = topSpeed(unconstrained);
+  const demand = tractionCurve(unconstrained, Math.max(vTop, 1), 300);
+  let demandI = 0;
+  let demandP = 0;
+  for (const s of demand) {
+    if (s.battCurrent_A > demandI) demandI = s.battCurrent_A;
+    if (s.battPower_W > demandP) demandP = s.battPower_W;
+  }
+  const battShare = result.limitShare.batteryPower ?? 0;
+  if (demandI > battery.maxDischargeCurrent_A * 1.001) {
+    out.push({
+      level: "warn",
+      title: "要求電流がバッテリの放電能力を超える",
+      detail: `モータ・インバータが求める最大 ${f0(demandI)} A ＞ バッテリ最大放電 ${f0(battery.maxDischargeCurrent_A)} A。出力は約 ${f1(d.maxBattPower_W / 1000)} kW（バッテリ側）で頭打ち${battShare > 0 ? `、走行時間の ${f0(battShare * 100)}% がこの制限` : ""}。`,
+    });
+  } else if (battShare > 0) {
+    out.push({
+      level: "warn",
+      title: "電圧降下でバッテリ電流が制限される",
+      detail: `内部抵抗 ${battery.internalResistance_ohm} Ω による電圧降下で端子電圧が下限（${f0(Math.max(battery.minVoltage_V, inverter.minInputVoltage_V))} V）に達し、出力が約 ${f1(d.maxBattPower_W / 1000)} kW で頭打ち。`,
+    });
+  } else {
+    out.push({
+      level: "ok",
+      title: "バッテリの放電能力は足りている",
+      detail: `要求の最大 ${f0(demandI)} A（${f1(demandP / 1000)} kW）≦ バッテリ最大放電 ${f0(battery.maxDischargeCurrent_A)} A。`,
+    });
+  }
+
+  // ---- 走らせた結果から分かる注意 ----
+  const top = topSpeed(cfg, d);
+  const atTop = evaluate(cfg, d, Math.max(top - 0.05, 0));
+  if (atTop.limit === "overspeed") {
+    out.push({
+      level: "info",
+      title: "最高速はモータの最高回転数で決まっている",
+      detail: `${f1(top * 3.6)} km/h でモータが ${f0(atTop.motorSpeed_rpm)} rpm に達する。減速比を小さくすると最高速は伸び、加速は鈍る。`,
+    });
+  } else if (atTop.limit === "speedLimit") {
+    out.push({
+      level: "info",
+      title: "最高速はプロファイルの速度上限で決まっている",
+      detail: `上限 ${f0(profile.speedLimit_kmh ?? 0)} km/h。`,
+    });
+  } else {
+    out.push({
+      level: "info",
+      title: "最高速は駆動力と走行抵抗の釣り合いで決まっている",
+      detail: `${f1(top * 3.6)} km/h でモータ ${f0(atTop.motorSpeed_rpm)} rpm（最高 ${f0(motor.maxSpeed_rpm)} rpm）。減速比を大きくすると加速が伸びる余地がある。`,
+    });
+  }
+
+  const gripShare = result.limitShare.grip ?? 0;
+  if (gripShare > 0) {
+    out.push({
+      level: "info",
+      title: "発進時はタイヤのグリップで駆動力が頭打ち",
+      detail: `走行時間の ${f0(gripShare * 100)}% がグリップ限界。この間はトルクを上げても加速は伸びない。`,
+    });
+  }
+
+  const capWh = battery.capacity_Ah * voc;
+  const cRate = result.peakBattCurrent_A / battery.capacity_Ah;
+  out.push({
+    level: cRate > 10 ? "warn" : "info",
+    title: "バッテリの使用量",
+    detail: `この走行で ${f1(result.energy_Wh)} Wh（容量 ${f0(capWh)} Wh の ${((result.energy_Wh / capWh) * 100).toFixed(2)}%）。ピーク電流は ${f1(cRate)}C。`,
+  });
+
+  return out;
+}
