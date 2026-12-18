@@ -5,6 +5,8 @@ import { compare, parseMeasuredCsv, resultToCsv, type MeasuredData } from "./sim
 import { derive, sampleAt, simulate } from "./sim/simulate";
 import type { LimitReason, SimConfig, SimResult } from "./sim/types";
 import { ChartSet } from "./ui/charts";
+import type { CheckItem } from "./sim/checks";
+import { EasyView } from "./ui/easy";
 import { renderForm, stateFromPreset, type AppState } from "./ui/form";
 import { GROUP_COLOR, GROUP_LABEL, GROUP_ORDER, LIMIT_GROUP, LIMIT_LABEL, type LimitGroup } from "./ui/labels";
 import { TrackView } from "./ui/track";
@@ -14,6 +16,15 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 let state: AppState = stateFromPreset(catalog.presets[0]);
 let result: SimResult | null = null;
 let measured: MeasuredData | null = null;
+
+type Mode = "easy" | "detail";
+let mode: Mode = localStorage.getItem("ev-sim-mode") === "detail" ? "detail" : "easy";
+
+const easy = new EasyView($("easy"), {
+  getState: () => state,
+  onChange: () => scheduleRecompute(),
+  showDetail: () => setMode("detail"),
+});
 
 const track = new TrackView($<HTMLCanvasElement>("track"));
 const charts = new ChartSet({
@@ -37,7 +48,7 @@ function renderPresetTabs(): void {
       if (p.id === state.preset.id) return;
       state = stateFromPreset(p);
       renderPresetTabs();
-      renderForm($("form"), state, scheduleRecompute);
+      renderMode();
       playback.t = 0;
       playback.playing = false;
       recompute();
@@ -68,10 +79,13 @@ function recompute(): void {
   const cfg = config();
   if (cfg.settings.dt_s <= 0 || cfg.settings.distance_m <= 0 || cfg.vehicle.gearRatio <= 0 || cfg.vehicle.tireDiameter_mm <= 0) return;
   result = simulate(cfg);
-  $("total-mass").textContent = derive(cfg).totalMass_kg.toFixed(1);
+  const tm = document.getElementById("total-mass");
+  if (tm) tm.textContent = derive(cfg).totalMass_kg.toFixed(1);
   renderCards(result, cfg);
   renderLimits(result);
-  renderChecks(cfg, result);
+  const items = checkConfig(cfg, result);
+  renderChecks(items);
+  if (mode === "easy") easy.update(result, items);
   renderCompare();
   charts.update(cfg, result, measured);
   track.setRun(cfg.settings.distance_m, state.bodyStyle, cfg.vehicle.tireDiameter_mm);
@@ -128,9 +142,9 @@ function renderLimits(r: SimResult): void {
 const ICON = { error: "!", warn: "!", info: "i", ok: "✓" };
 const LEVEL_LABEL = { error: "エラー", warn: "注意", info: "情報", ok: "OK" };
 
-function renderChecks(cfg: SimConfig, r: SimResult): void {
+function renderChecks(all: CheckItem[]): void {
   const order = { error: 0, warn: 1, info: 3, ok: 2 };
-  const items = checkConfig(cfg, r).sort((a, b) => order[a.level] - order[b.level]);
+  const items = [...all].sort((a, b) => order[a.level] - order[b.level]);
   $("checks").innerHTML = items
     .map(
       (c) =>
@@ -165,7 +179,10 @@ function drawFrame(): void {
   const finished = playback.t >= end - 1e-9 && result.timeToDistance_s != null;
   track.draw(s, finished, result.timeToDistance_s);
   const g = LIMIT_GROUP[s.limit];
-  $("hud").innerHTML = `
+  $("hud").innerHTML = mode === "easy"
+    ? `<span class="k">車速</span><span class="v big">${(s.v * 3.6).toFixed(1)} <small>km/h</small></span>
+       <span class="k">距離</span><span class="v">${s.x.toFixed(1)} m</span>`
+    : `
     <span class="k">車速</span><span class="v big">${(s.v * 3.6).toFixed(1)} <small>km/h</small></span>
     <span class="k">距離</span><span class="v">${s.x.toFixed(1)} m</span>
     <span class="k">バッテリ電流</span><span class="v">${s.battCurrent_A.toFixed(0)} A</span>
@@ -248,7 +265,33 @@ $("export").addEventListener("click", () => {
   URL.revokeObjectURL(a.href);
 });
 
+// ---------------- 画面の切り替え ----------------
+function renderMode(): void {
+  $("easy").hidden = mode !== "easy";
+  $("detail").hidden = mode !== "detail";
+  document.querySelectorAll<HTMLButtonElement>("#modes [data-mode]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
+  // 走行画面は1つだけ。表示中の画面へ移す
+  const box = $("stage-box");
+  if (mode === "easy") {
+    easy.render();
+    $("easy-stage").append(box);
+  } else {
+    renderForm($("form"), state, scheduleRecompute);
+    $("view").prepend(box);
+  }
+}
+
+function setMode(m: Mode): void {
+  if (m === mode) return;
+  mode = m;
+  localStorage.setItem("ev-sim-mode", m);
+  renderMode();
+  recompute();
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll<HTMLButtonElement>("#modes [data-mode]").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode as Mode)));
+
 // ---------------- 起動 ----------------
 renderPresetTabs();
-renderForm($("form"), state, scheduleRecompute);
+renderMode();
 recompute();

@@ -5,10 +5,16 @@ import type { SimConfig, SimResult } from "./types";
 
 export type CheckLevel = "error" | "warn" | "info" | "ok";
 
+/** どのつながりについてのチェックか（かんたん画面の配線の色分けに使う） */
+export type CheckLink = "battery-inverter" | "inverter-motor" | "drive" | "battery";
+
 export interface CheckItem {
   level: CheckLevel;
   title: string;
   detail: string;
+  link: CheckLink;
+  /** かんたん画面の配線に出す短い言葉 */
+  short: string;
 }
 
 const f0 = (x: number) => x.toFixed(0);
@@ -28,12 +34,16 @@ export function checkConfig(cfg: SimConfig, result: SimResult): CheckItem[] {
     out.push({
       level: "error",
       title: "バッテリ電圧がインバータの入力上限を超える",
+      link: "battery-inverter",
+      short: "電圧オーバー",
       detail: `${fullLabel} ${f0(vFull)} V ＞ インバータ上限 ${f0(inverter.maxInputVoltage_V)} V。インバータが壊れる組み合わせ。`,
     });
   } else if (voc < inverter.minInputVoltage_V) {
     out.push({
       level: "error",
       title: "バッテリ電圧がインバータの入力下限に届かない",
+      link: "battery-inverter",
+      short: "電圧が足りない",
       detail: `開放電圧 ${f0(voc)} V ＜ インバータ下限 ${f0(inverter.minInputVoltage_V)} V。インバータが起動しない。`,
     });
   } else {
@@ -41,6 +51,8 @@ export function checkConfig(cfg: SimConfig, result: SimResult): CheckItem[] {
     out.push({
       level: "ok",
       title: "バッテリ電圧はインバータの入力範囲内",
+      link: "battery-inverter",
+      short: "電圧OK",
       detail: `${fullLabel} ${f0(vFull)} V、開放電圧 ${f0(voc)} V、走行中の最低 ${f0(vMinRun)} V（範囲 ${f0(inverter.minInputVoltage_V)}〜${f0(inverter.maxInputVoltage_V)} V）。`,
     });
   }
@@ -50,6 +62,8 @@ export function checkConfig(cfg: SimConfig, result: SimResult): CheckItem[] {
     out.push({
       level: "error",
       title: "バッテリ電圧がモータの許容電圧を超える",
+      link: "inverter-motor",
+      short: "モータに電圧オーバー",
       detail: `${fullLabel} ${f0(vFull)} V ＞ モータ許容 ${f0(motor.maxVoltage_V)} V。`,
     });
   } else if (voc < motor.ratedVoltage_V * 0.9) {
@@ -57,12 +71,16 @@ export function checkConfig(cfg: SimConfig, result: SimResult): CheckItem[] {
     out.push({
       level: "warn",
       title: "バッテリ電圧がモータ定格より低い",
+      link: "inverter-motor",
+      short: "電圧が低め（回転が伸びない）",
       detail: `開放電圧 ${f0(voc)} V は定格 ${f0(motor.ratedVoltage_V)} V の ${f0(k * 100)}%。基底回転数・最高回転数がおよそこの比で下がる${cfg.settings.voltageCorrection ? "（計算に反映済み）" : "（電圧補正オフのため計算には未反映）"}。`,
     });
   } else {
     out.push({
       level: "ok",
       title: "バッテリ電圧はモータの電圧に合っている",
+      link: "inverter-motor",
+      short: "電圧OK",
       detail: `開放電圧 ${f0(voc)} V（${fullLabel} ${f0(vFull)} V）、モータ定格 ${f0(motor.ratedVoltage_V)} V／許容 ${f0(motor.maxVoltage_V)} V。`,
     });
   }
@@ -72,8 +90,10 @@ export function checkConfig(cfg: SimConfig, result: SimResult): CheckItem[] {
   const effInvCurrent = Math.min(inverter.maxCurrent_A, profileCurrent ?? Infinity);
   if (effInvCurrent > motor.peakCurrent_A * 1.001) {
     out.push({
-      level: "warn",
+      level: "info",
       title: "インバータ電流がモータのピーク電流を超えうる",
+      link: "inverter-motor",
+      short: "電流OK（上限は設定で合わせる）",
       detail: `インバータ上限 ${f0(inverter.maxCurrent_A)} A ＞ モータのピーク ${f0(motor.peakCurrent_A)} A。インバータ側の電流制限をモータに合わせて設定すること（計算ではモータの最大トルクで頭打ちにしている）。`,
     });
   } else if (inverter.maxCurrent_A < motor.peakCurrent_A * 0.999) {
@@ -81,12 +101,16 @@ export function checkConfig(cfg: SimConfig, result: SimResult): CheckItem[] {
     out.push({
       level: "info",
       title: "インバータ電流でモータトルクが頭打ちになる",
+      link: "inverter-motor",
+      short: "インバータの電流で力が頭打ち",
       detail: `インバータ上限 ${f0(inverter.maxCurrent_A)} A ＜ モータのピーク ${f0(motor.peakCurrent_A)} A。最大トルクは ${f1(T)} Nm（モータ最大の ${f0((T / motor.peakTorque_Nm) * 100)}%）。`,
     });
   } else {
     out.push({
       level: "ok",
       title: "インバータ電流とモータのピーク電流が合っている",
+      link: "inverter-motor",
+      short: "電流OK",
       detail: `インバータ上限 ${f0(inverter.maxCurrent_A)} A、モータのピーク ${f0(motor.peakCurrent_A)} A${profileCurrent != null ? `、プロファイル上限 ${f0(profileCurrent)} A` : ""}。`,
     });
   }
@@ -112,18 +136,24 @@ export function checkConfig(cfg: SimConfig, result: SimResult): CheckItem[] {
     out.push({
       level: "warn",
       title: "要求電流がバッテリの放電能力を超える",
+      link: "battery-inverter",
+      short: "電池の電流が足りない",
       detail: `モータ・インバータが求める最大 ${f0(demandI)} A ＞ バッテリ最大放電 ${f0(battery.maxDischargeCurrent_A)} A。出力は約 ${f1(d.maxBattPower_W / 1000)} kW（バッテリ側）で頭打ち${battShare > 0 ? `、走行時間の ${f0(battShare * 100)}% がこの制限` : ""}。`,
     });
   } else if (battShare > 0) {
     out.push({
       level: "warn",
       title: "電圧降下でバッテリ電流が制限される",
+      link: "battery-inverter",
+      short: "電池の電圧が下がりすぎ",
       detail: `内部抵抗 ${battery.internalResistance_ohm} Ω による電圧降下で端子電圧が下限（${f0(Math.max(battery.minVoltage_V, inverter.minInputVoltage_V))} V）に達し、出力が約 ${f1(d.maxBattPower_W / 1000)} kW で頭打ち。`,
     });
   } else {
     out.push({
       level: "ok",
       title: "バッテリの放電能力は足りている",
+      link: "battery-inverter",
+      short: "電池の電流OK",
       detail: `要求の最大 ${f0(demandI)} A（${f1(demandP / 1000)} kW）≦ バッテリ最大放電 ${f0(battery.maxDischargeCurrent_A)} A。`,
     });
   }
@@ -135,18 +165,24 @@ export function checkConfig(cfg: SimConfig, result: SimResult): CheckItem[] {
     out.push({
       level: "info",
       title: "最高速はモータの最高回転数で決まっている",
+      link: "drive",
+      short: "最高速はモータの回転数で決まる",
       detail: `${f1(top * 3.6)} km/h でモータが ${f0(atTop.motorSpeed_rpm)} rpm に達する。減速比を小さくすると最高速は伸び、加速は鈍る。`,
     });
   } else if (atTop.limit === "speedLimit") {
     out.push({
       level: "info",
       title: "最高速はプロファイルの速度上限で決まっている",
+      link: "drive",
+      short: "最高速は速度上限で決まる",
       detail: `上限 ${f0(profile.speedLimit_kmh ?? 0)} km/h。`,
     });
   } else {
     out.push({
       level: "info",
       title: "最高速は駆動力と走行抵抗の釣り合いで決まっている",
+      link: "drive",
+      short: "最高速は空気抵抗などとの釣り合い",
       detail: `${f1(top * 3.6)} km/h でモータ ${f0(atTop.motorSpeed_rpm)} rpm（最高 ${f0(motor.maxSpeed_rpm)} rpm）。減速比を大きくすると加速が伸びる余地がある。`,
     });
   }
@@ -156,6 +192,8 @@ export function checkConfig(cfg: SimConfig, result: SimResult): CheckItem[] {
     out.push({
       level: "info",
       title: "発進時はタイヤのグリップで駆動力が頭打ち",
+      link: "drive",
+      short: "発進はタイヤのグリップが限界",
       detail: `走行時間の ${f0(gripShare * 100)}% がグリップ限界。この間はトルクを上げても加速は伸びない。`,
     });
   }
@@ -165,6 +203,8 @@ export function checkConfig(cfg: SimConfig, result: SimResult): CheckItem[] {
   out.push({
     level: cRate > 10 ? "warn" : "info",
     title: "バッテリの使用量",
+      link: "battery",
+      short: "電池の使用量",
     detail: `この走行で ${f1(result.energy_Wh)} Wh（容量 ${f0(capWh)} Wh の ${((result.energy_Wh / capWh) * 100).toFixed(2)}%）。ピーク電流は ${f1(cRate)}C。`,
   });
 
