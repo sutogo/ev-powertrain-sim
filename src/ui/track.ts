@@ -7,7 +7,27 @@ export interface Ghost {
   x: number[];
 }
 
+/** 背景の色。ダークモードでは夜のコースにする（車の色はそのまま） */
+const DAY = {
+  sky0: "#cfe6fb", sky1: "#f4f8fc", hills: "#c4d6e4", fence: "#9aa7b1", road: "#5d6469", road2: "#4c5257",
+  trunk: "#8a7560", leafA: "#7fae86", leafB: "#6c9f78", post: "#2b3238", ghost: "#191919", ghostText: "rgba(25,25,25,0.6)",
+  barBg: "rgba(255,255,255,0.85)", barTrack: "#c2c2c2", barFill: "#257de0", barDone: "#008a17", stars: false,
+};
+const NIGHT: typeof DAY = {
+  sky0: "#08111f", sky1: "#22324a", hills: "#1a2638", fence: "#55616d", road: "#3a4045", road2: "#2e3338",
+  trunk: "#43392f", leafA: "#35603f", leafB: "#2b5035", post: "#808b95", ghost: "#efefef", ghostText: "rgba(239,239,239,0.7)",
+  barBg: "rgba(25,25,25,0.8)", barTrack: "#474747", barFill: "#338ced", barDone: "#0aac23", stars: true,
+};
+
 export class TrackView {
+  private pal = DAY;
+
+  /** ダークモードなら夜のコースで描く */
+  setDark(dark: boolean): void {
+    this.pal = dark ? NIGHT : DAY;
+    if (this.last) this.draw(this.last.s, this.last.finished, this.last.finishTime);
+  }
+
   private ctx: CanvasRenderingContext2D;
   private w = 0;
   private h = 0;
@@ -64,18 +84,28 @@ export class TrackView {
 
     // 空
     const sky = ctx.createLinearGradient(0, 0, 0, groundY);
-    sky.addColorStop(0, "#cfe6fb");
-    sky.addColorStop(1, "#f4f8fc");
+    sky.addColorStop(0, this.pal.sky0);
+    sky.addColorStop(1, this.pal.sky1);
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, groundY);
+    if (this.pal.stars) {
+      // 星（ほとんど動かない遠景）
+      ctx.fillStyle = "rgba(255,255,255,0.75)";
+      for (let i = 0; i < 70; i++) {
+        const a = ((Math.sin(i * 91.7) * 43758.5453) % 1 + 1) % 1;
+        const b = ((Math.sin(i * 17.3) * 12345.678) % 1 + 1) % 1;
+        const px = ((a * w * 1.5 - camX * 0.02 * ppm) % w + w) % w;
+        ctx.fillRect(px, b * groundY * 0.7, a > 0.85 ? 1.6 : 1, a > 0.85 ? 1.6 : 1);
+      }
+    }
 
     // 遠景の山（視差 0.1）
-    this.hills(camX * 0.1 * ppm, groundY - h * 0.12, h * 0.16, "#c4d6e4", 0.004);
+    this.hills(camX * 0.1 * ppm, groundY - h * 0.12, h * 0.16, this.pal.hills, 0.004);
     // 中景の木（視差 0.45）
     this.trees(camX, ppm, 0.45, groundY - 6);
 
     // スタンドのフェンス（視差 0.8）
-    ctx.fillStyle = "#9aa7b1";
+    ctx.fillStyle = this.pal.fence;
     const fenceOff = camX * 0.8;
     for (let m = Math.floor(fenceOff / 2) * 2; m < fenceOff + this.viewMeters / 0.8 + 4; m += 2) {
       const px = (m - fenceOff) * ppm * 0.8;
@@ -85,9 +115,9 @@ export class TrackView {
     ctx.fillRect(0, groundY - 14, w, 1.5);
 
     // 路面
-    ctx.fillStyle = "#5d6469";
+    ctx.fillStyle = this.pal.road;
     ctx.fillRect(0, groundY, w, h - groundY);
-    ctx.fillStyle = "#4c5257";
+    ctx.fillStyle = this.pal.road2;
     ctx.fillRect(0, groundY + (h - groundY) * 0.55, w, (h - groundY) * 0.45);
     // 縁石（1 m ごとの紅白。速度感と距離の目安）
     for (let m = Math.floor(camX); m < camX + this.viewMeters + 1; m++) {
@@ -106,7 +136,7 @@ export class TrackView {
     for (let m = 0; m <= this.distance; m += every) {
       const px = sx(m);
       if (px < -40 || px > w + 40) continue;
-      ctx.fillStyle = "#2b3238";
+      ctx.fillStyle = this.pal.post;
       ctx.fillRect(px - 1, groundY - 44, 2, 18);
       ctx.fillStyle = m === this.distance ? "#191919" : "#ffffff";
       ctx.strokeStyle = "#2b3238";
@@ -124,9 +154,9 @@ export class TrackView {
       const gx = interp(this.ghost.t, this.ghost.x, s.t);
       ctx.save();
       ctx.globalAlpha = 0.35;
-      this.car(sx(gx), groundY, ppm, gx, "#191919");
+      this.car(sx(gx), groundY, ppm, gx, this.pal.ghost);
       ctx.restore();
-      ctx.fillStyle = "rgba(25,25,25,0.6)";
+      ctx.fillStyle = this.pal.ghostText;
       ctx.font = '11px system-ui, "Segoe UI", sans-serif';
       ctx.textAlign = "center";
       ctx.fillText("実測", sx(gx), groundY - this.carLength() * ppm * 0.5);
@@ -196,9 +226,9 @@ export class TrackView {
       const m = i * spacing + jitter * 3;
       const px = (m - off) * ppm * parallax;
       const size = (18 + jitter * 16) * (this.h / 260);
-      ctx.fillStyle = "#8a7560";
+      ctx.fillStyle = this.pal.trunk;
       ctx.fillRect(px - 2, baseY - size * 0.5, 4, size * 0.5);
-      ctx.fillStyle = jitter > 0.5 ? "#7fae86" : "#6c9f78";
+      ctx.fillStyle = jitter > 0.5 ? this.pal.leafA : this.pal.leafB;
       ctx.beginPath();
       ctx.arc(px, baseY - size * 0.75, size * 0.42, 0, Math.PI * 2);
       ctx.fill();
@@ -221,7 +251,7 @@ export class TrackView {
       }
     }
     // ゴールゲート
-    ctx.fillStyle = "#2b3238";
+    ctx.fillStyle = this.pal.post;
     ctx.fillRect(px - 1.5, y - this.h * 0.55, 3, this.h * 0.55);
   }
 
@@ -355,20 +385,20 @@ export class TrackView {
     const { ctx, w } = this;
     const pad = 16;
     const y = 14;
-    ctx.fillStyle = "rgba(255,255,255,0.85)";
+    ctx.fillStyle = this.pal.barBg;
     ctx.beginPath();
     ctx.roundRect(pad - 6, y - 8, w - pad * 2 + 12, 16, 8);
     ctx.fill();
-    ctx.fillStyle = "#c2c2c2";
+    ctx.fillStyle = this.pal.barTrack;
     ctx.fillRect(pad, y - 1, w - pad * 2, 2);
     const f = Math.min(1, x / this.distance);
-    ctx.fillStyle = finished ? "#008a17" : "#257de0";
+    ctx.fillStyle = finished ? this.pal.barDone : this.pal.barFill;
     ctx.fillRect(pad, y - 2, (w - pad * 2) * f, 4);
     ctx.beginPath();
     ctx.arc(pad + (w - pad * 2) * f, y, 5, 0, Math.PI * 2);
     ctx.fill();
     if (this.ghost) {
-      ctx.fillStyle = "rgba(25,25,25,0.5)";
+      ctx.fillStyle = this.pal.ghostText;
       const gx = interp(this.ghost.t, this.ghost.x, this.last?.s.t ?? 0);
       ctx.beginPath();
       ctx.arc(pad + (w - pad * 2) * Math.min(1, gx / this.distance), y, 4, 0, Math.PI * 2);

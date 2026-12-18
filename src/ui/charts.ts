@@ -101,7 +101,7 @@ const measuredDots = (label: string, data: Pt[]) =>
     pointRadius: 2.5,
     pointHoverRadius: 5,
     borderColor: INK.primary,
-    backgroundColor: "rgba(25,25,25,0.55)",
+    backgroundColor: INK.primary + "8c",
     borderWidth: 0,
   }) as ChartDataset<"line", Pt[]>;
 
@@ -132,6 +132,23 @@ export class ChartSet {
     this.torque = makeChart(el.torque, "モータ回転数 [rpm]", "モータトルク [Nm]");
     (this.voltage.options.scales!.y as { beginAtZero: boolean }).beginAtZero = false;
     for (const c of [this.speed, this.current, this.power, this.voltage]) c.options.plugins!.tooltip!.callbacks!.title = (items) => (items.length ? `t = ${items[0].parsed.x?.toFixed(2)} s` : "");
+  }
+
+  get all() {
+    return [this.speed, this.current, this.power, this.voltage, this.traction, this.torque];
+  }
+
+  /** テーマが変わったら軸・凡例の色を入れ替える（系列の色は次の update で入る） */
+  retheme(): void {
+    Chart.defaults.color = INK.secondary;
+    for (const c of this.all) {
+      for (const k of ["x", "y"] as const) {
+        const sc = c.options.scales![k] as { grid: { color: string }; border: { color: string } };
+        sc.grid.color = INK.grid;
+        sc.border.color = INK.axis;
+      }
+      c.options.plugins!.legend!.labels!.color = INK.secondary;
+    }
   }
 
   get timeCharts() {

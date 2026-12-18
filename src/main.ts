@@ -8,7 +8,8 @@ import { ChartSet } from "./ui/charts";
 import type { CheckItem } from "./sim/checks";
 import { EasyView } from "./ui/easy";
 import { renderForm, stateFromPreset, type AppState } from "./ui/form";
-import { GROUP_COLOR, GROUP_LABEL, GROUP_ORDER, LIMIT_GROUP, LIMIT_LABEL, type LimitGroup } from "./ui/labels";
+import { getThemePref, isDark, onThemeChange, setThemePref, type ThemePref } from "./ui/theme";
+import { applyThemeColors, GROUP_COLOR, GROUP_LABEL, GROUP_ORDER, LIMIT_GROUP, LIMIT_LABEL, type LimitGroup } from "./ui/labels";
 import { TrackView } from "./ui/track";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -290,6 +291,21 @@ function setMode(m: Mode): void {
   window.scrollTo(0, 0);
 }
 document.querySelectorAll<HTMLButtonElement>("#modes [data-mode]").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode as Mode)));
+
+// ---------------- 明るさ（ダークモード） ----------------
+const THEME_LABEL: Record<ThemePref, string> = { auto: "◐ 自動", light: "☀ ライト", dark: "☾ ダーク" };
+const NEXT_THEME: Record<ThemePref, ThemePref> = { auto: "light", light: "dark", dark: "auto" };
+function applyTheme(dark: boolean): void {
+  applyThemeColors(dark);
+  charts.retheme();
+  track.setDark(dark);
+  $("theme").textContent = THEME_LABEL[getThemePref()];
+  $("theme").setAttribute("aria-label", `画面の明るさ：${THEME_LABEL[getThemePref()].slice(2)}（押すと切り替え）`);
+  if (result) recompute();
+}
+onThemeChange(applyTheme);
+$("theme").addEventListener("click", () => setThemePref(NEXT_THEME[getThemePref()]));
+applyTheme(isDark());
 
 // ---------------- 起動 ----------------
 renderPresetTabs();

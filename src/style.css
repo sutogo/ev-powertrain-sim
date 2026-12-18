@@ -9,10 +9,77 @@
   --warn: #fbb315;
   --serious: #f18a59;
   --critical: #dc3c3d;
+  --ink-3: #aaaaaa;
+  --fill: #eef0f2;
+  --hover: #f0f2f4;
+  --accent-hover: #1b64be;
+  --accent-soft: #eef5fd;
+  --accent-line: #b9d4f5;
+  --warn-soft: #fff4d6;
+  --warn-line: #f5d27a;
+  --warn-ink: #7a5200;
+  --crit-soft: #fdecec;
+  --crit-line: #f2b8b8;
+  --hud-bg: rgba(255, 255, 255, 0.9);
+  --shadow: rgba(0, 0, 0, 0.12);
+  --scene-0: #f4f6f8;
+  --scene-1: #e6e9ec;
+  color-scheme: light;
   font-family: system-ui, -apple-system, "Segoe UI", "Yu Gothic UI", "Meiryo", sans-serif;
   color: var(--ink);
   background: var(--page);
   font-size: 14px;
+}
+/* ダークモード：OS の設定（自動）と、右上の切り替え（data-theme）の両方で効く */
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --surface: #191919;
+    --page: #0b0b0b;
+    --ink: #efefef;
+    --ink-2: #9c9c9c;
+    --ink-3: #6e6e6e;
+    --line: #333333;
+    --accent: #338ced;
+    --accent-hover: #5aa2f0;
+    --fill: #262626;
+    --hover: #2a2a2a;
+    --accent-soft: #13263b;
+    --accent-line: #27507e;
+    --warn-soft: #34290f;
+    --warn-line: #6b5418;
+    --warn-ink: #f2c14e;
+    --crit-soft: #3a1919;
+    --crit-line: #6e2c2c;
+    --hud-bg: rgba(25, 25, 25, 0.88);
+    --shadow: rgba(0, 0, 0, 0.5);
+    --scene-0: #3a3e43;
+    --scene-1: #25282c;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #191919;
+  --page: #0b0b0b;
+  --ink: #efefef;
+  --ink-2: #9c9c9c;
+  --ink-3: #6e6e6e;
+  --line: #333333;
+  --accent: #338ced;
+  --accent-hover: #5aa2f0;
+  --fill: #262626;
+  --hover: #2a2a2a;
+  --accent-soft: #13263b;
+  --accent-line: #27507e;
+  --warn-soft: #34290f;
+  --warn-line: #6b5418;
+  --warn-ink: #f2c14e;
+  --crit-soft: #3a1919;
+  --crit-line: #6e2c2c;
+  --hud-bg: rgba(25, 25, 25, 0.88);
+  --shadow: rgba(0, 0, 0, 0.5);
+  --scene-0: #3a3e43;
+  --scene-1: #25282c;
 }
 * {
   box-sizing: border-box;
@@ -37,7 +104,7 @@ h2 {
 }
 code {
   font-size: 12px;
-  background: #eef0f2;
+  background: var(--fill);
   padding: 1px 4px;
   border-radius: 3px;
 }
@@ -50,6 +117,7 @@ input {
   font: inherit;
 }
 button {
+  color: inherit;
   border: 1px solid var(--line);
   background: var(--surface);
   border-radius: 6px;
@@ -57,7 +125,7 @@ button {
   cursor: pointer;
 }
 button:hover {
-  background: #f0f2f4;
+  background: var(--hover);
 }
 button.primary {
   background: var(--accent);
@@ -67,7 +135,7 @@ button.primary {
   min-width: 110px;
 }
 button.primary:hover {
-  background: #1b64be;
+  background: var(--accent-hover);
 }
 
 /* ---- header ---- */
@@ -85,7 +153,7 @@ button.primary:hover {
 .tabs {
   display: flex;
   gap: 4px;
-  background: #eef0f2;
+  background: var(--fill);
   padding: 3px;
   border-radius: 8px;
 }
@@ -96,15 +164,15 @@ button.primary:hover {
 }
 .tabs button[aria-pressed="true"] {
   background: var(--surface);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 1px 2px var(--shadow);
   font-weight: 600;
 }
 .badge {
   margin-left: auto;
   font-size: 12px;
-  color: #7a5200;
-  background: #fff4d6;
-  border: 1px solid #f5d27a;
+  color: var(--warn-ink);
+  background: var(--warn-soft);
+  border: 1px solid var(--warn-line);
   padding: 2px 8px;
   border-radius: 999px;
 }
@@ -170,7 +238,7 @@ button.primary:hover {
   font-size: 13px;
 }
 .fields label[title] {
-  text-decoration: underline dotted #aaa;
+  text-decoration: underline dotted var(--ink-3);
   text-underline-offset: 3px;
   cursor: help;
 }
@@ -183,15 +251,15 @@ button.primary:hover {
   font-variant-numeric: tabular-nums;
 }
 .fields input:focus {
-  outline: 2px solid #b6d5f8;
+  outline: 2px solid var(--accent-line);
   border-color: var(--accent);
 }
 .fields input.invalid {
   border-color: var(--critical);
-  background: #fdeeee;
+  background: var(--crit-soft);
 }
 .fields input::placeholder {
-  color: #aaa;
+  color: var(--ink-3);
 }
 .unit {
   color: var(--ink-2);
@@ -246,7 +314,7 @@ button.primary:hover {
   position: absolute;
   top: 30px;
   right: 12px;
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--hud-bg);
   border-radius: 8px;
   padding: 6px 10px;
   font-size: 12px;
@@ -254,7 +322,7 @@ button.primary:hover {
   grid-template-columns: auto auto;
   gap: 1px 10px;
   font-variant-numeric: tabular-nums;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 1px 3px var(--shadow);
 }
 .hud .k {
   color: var(--ink-2);
@@ -450,7 +518,7 @@ button.primary:hover {
   background: var(--surface);
 }
 .file:hover {
-  background: #f0f2f4;
+  background: var(--hover);
 }
 .file input {
   display: none;
@@ -517,7 +585,7 @@ button.primary:hover {
   cursor: pointer;
 }
 .assume pre {
-  background: #f4f5f6;
+  background: var(--fill);
   padding: 10px;
   border-radius: 6px;
   overflow: auto;
@@ -626,7 +694,7 @@ button.primary:hover {
 }
 .pcard:hover {
   background: var(--surface);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 2px 8px var(--shadow);
   transform: translateY(-1px);
 }
 .pcard.lifted {
@@ -682,16 +750,16 @@ button.primary:hover {
   border: 1px solid var(--line);
 }
 .pc-badge.using {
-  background: #e8f1fc;
-  border-color: #b9d4f5;
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
 }
 .pc-badge.ng {
-  background: #fdecec;
-  border-color: #f2b8b8;
+  background: var(--crit-soft);
+  border-color: var(--crit-line);
 }
 .pc-badge.tmp {
-  background: #fff4d6;
-  border-color: #f5d27a;
+  background: var(--warn-soft);
+  border-color: var(--warn-line);
 }
 
 /* 上面図 */
@@ -704,7 +772,7 @@ button.primary:hover {
   max-width: 400px;
   margin: 0 auto;
   height: auto;
-  background: radial-gradient(ellipse at 50% 45%, #f4f6f8 0%, #e6e9ec 100%);
+  background: radial-gradient(ellipse at 50% 45%, var(--scene-0) 0%, var(--scene-1) 100%);
   border-radius: 8px;
 }
 .scene text {
@@ -786,7 +854,7 @@ button.primary:hover {
   font-weight: 700;
   fill: var(--accent);
   paint-order: stroke;
-  stroke: #fff;
+  stroke: var(--surface);
   stroke-width: 3px;
 }
 .easy.dragging .zone.target rect {
@@ -811,7 +879,7 @@ button.primary:hover {
 }
 .badge circle,
 .badge rect {
-  stroke: #fff;
+  stroke: var(--surface);
   stroke-width: 2;
   fill: var(--good);
 }
@@ -854,13 +922,13 @@ button.primary:hover {
 .ghost-part span {
   font-size: 12px;
   font-weight: 600;
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--hud-bg);
   border-radius: 4px;
   padding: 0 6px;
 }
 .pc-thumb {
   flex: none;
-  background: #eef0f2;
+  background: var(--fill);
   border-radius: 6px;
   display: grid;
   place-items: center;
@@ -997,7 +1065,7 @@ button.primary:hover {
   margin: 0 0 12px;
   padding: 8px 10px;
   border-radius: 8px;
-  background: #eef5fd;
+  background: var(--accent-soft);
   line-height: 1.5;
 }
 .hint .ic {
@@ -1014,14 +1082,14 @@ button.primary:hover {
   margin-top: 1px;
 }
 .hint.warn {
-  background: #fff7e1;
+  background: var(--warn-soft);
 }
 .hint.warn .ic {
   background: var(--warn);
   color: var(--ink);
 }
 .hint.error {
-  background: #fdecec;
+  background: var(--crit-soft);
 }
 .hint.error .ic {
   background: var(--critical);
@@ -1068,6 +1136,38 @@ button.primary:hover {
     grid-column: auto;
   }
   .easy-tray {
+    position: static;
+    max-height: none;
+  }
+}
+
+/* 入力欄はテーマの色に合わせる */
+select,
+input:not([type="range"]):not([type="checkbox"]):not([type="file"]) {
+  background: var(--surface);
+  color: var(--ink);
+}
+.theme-btn {
+  min-width: 84px;
+  white-space: nowrap;
+}
+
+/* 幅の狭い画面でヘッダーが崩れないように */
+.top {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+.tabs button {
+  white-space: nowrap;
+}
+@media (max-width: 900px) {
+  h1 .stage {
+    display: none;
+  }
+}
+@media (max-width: 960px) {
+  /* 1列のときは入力欄を固定しない（グラフに重なるため） */
+  .panel {
     position: static;
     max-height: none;
   }

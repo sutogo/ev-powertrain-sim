@@ -1,8 +1,14 @@
 import type { LimitReason } from "../sim/types";
 
-/** 系列色（固定順・使い回さない）。dataviz の参照パレット（ライト） */
-export const SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"];
-export const INK = { primary: "#191919", secondary: "#666666", grid: "#e7e7e7", axis: "#c2c2c2" };
+/** 系列色（固定順・使い回さない）。dataviz の参照パレット。ダークは同じ色相を暗い背景向けに選び直した値 */
+const SERIES_LIGHT = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"];
+const SERIES_DARK = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"];
+const INK_LIGHT = { primary: "#191919", secondary: "#666666", grid: "#e7e7e7", axis: "#c2c2c2" };
+const INK_DARK = { primary: "#efefef", secondary: "#9c9c9c", grid: "#303030", axis: "#474747" };
+
+/** 今のテーマの色。applyThemeColors で中身を入れ替える（参照はそのまま使える） */
+export const SERIES = [...SERIES_LIGHT];
+export const INK = { ...INK_LIGHT };
 
 export const LIMIT_LABEL: Record<LimitReason, string> = {
   torqueCurve: "モータ最大トルク",
@@ -41,10 +47,11 @@ export const GROUP_LABEL: Record<LimitGroup, string> = {
   battery: "バッテリ",
   profile: "プロファイル",
 };
-export const GROUP_COLOR: Record<LimitGroup, string> = {
-  grip: SERIES[0],
-  motor: SERIES[1],
-  inverter: SERIES[2],
-  battery: SERIES[3],
-  profile: SERIES[4],
-};
+export const GROUP_COLOR = {} as Record<LimitGroup, string>;
+
+export function applyThemeColors(dark: boolean): void {
+  SERIES.splice(0, SERIES.length, ...(dark ? SERIES_DARK : SERIES_LIGHT));
+  Object.assign(INK, dark ? INK_DARK : INK_LIGHT);
+  GROUP_ORDER.forEach((g, i) => (GROUP_COLOR[g] = SERIES[i]));
+}
+applyThemeColors(false);
