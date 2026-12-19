@@ -50,8 +50,22 @@ test("かんたん：部品を動かすと荷重配分が変わり、元に戻�
   const zone = (await page.locator('.zone[data-kind="battery"]').boundingBox())!;
   await drag(page, '.zone[data-kind="battery"]', { x: zone.x + zone.width / 2, y: zone.y + zone.height / 2 - 60 });
   await expect(cg).not.toHaveText(before);
+  await expect(page.locator('[data-tab="motor"]')).toHaveAttribute("aria-pressed", "true"); // 動かしただけでは一覧は切り替わらない
   await page.getByRole("button", { name: "配置を元に戻す" }).click();
   await expect(cg).toHaveText(before);
+});
+
+test("かんたん：電線の太さと保護の電流を変えると、配線の判定が変わる", async ({ page }) => {
+  const dc = page.locator('.wrun[data-w="dc"] .wr-body');
+  await expect(dc).toContainText("電圧降下");
+  const before = await dc.innerText();
+  const fuse = page.locator("[data-wfuse]");
+  await fuse.fill("500");
+  await expect(dc).toContainText("細すぎる");
+  await fuse.fill("");
+  await expect(dc).toHaveText(before, { useInnerText: true });
+  await page.getByLabel("直流ケーブルの太さ").selectOption({ index: 0 });
+  await expect(dc).toContainText("細すぎる");
 });
 
 test("かんたん：3D に切り替えられる", async ({ page }) => {

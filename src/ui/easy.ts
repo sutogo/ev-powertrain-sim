@@ -1,14 +1,15 @@
 // かんたん画面：車体を上から見た図に、部品のイラストをドラッグして載せる。結果は大きな数字3つとひとことだけ出す。
 // 状態（AppState）は詳細画面と共有する。どちらで変えても、もう一方に切り替えたときに反映される。
-import { catalog, type Category } from "../data/catalog";
+import { KIND_LABEL_JA } from "../data/custom";
 import type { CheckItem, CheckLevel, CheckLink } from "../sim/checks";
 import type { Battery, Inverter, LimitReason, Motor, SimResult } from "../sim/types";
+import { justDragged, trackDrag } from "./drag";
 import { esc } from "./html";
 import { LIMIT_GROUP, type LimitGroup } from "./labels";
-import { cableLengths, cgInfo, ports } from "./layoutcalc";
+import { cgInfo, ports } from "./layoutcalc";
+import { PartTray, specLine, type AnyPart } from "./parttray";
 import type { AppState } from "./state";
 import { isDark } from "./theme";
-import { CABLE_SIZES_MM2, checkCable, nextFuse, SHORT_TIME_FACTOR } from "../sim/wiring";
 import {
   DEFS_SVG,
   batterySvg,
@@ -17,64 +18,17 @@ import {
   inverterSvg,
   layoutFor,
   motorSvg,
-  thumbSvg,
   type Kind,
   type Pt,
 } from "./topview";
+import { attachWiringCard, renderWiringCard, wiringCardHtml } from "./wiringcard";
 
-type AnyPart = (Battery | Inverter | Motor) & { category: Category };
-
-const KINDS: Kind[] = ["battery", "inverter", "motor"];
-const KIND_LABEL: Record<Kind, string> = { battery: "バッテリ", inverter: "インバータ", motor: "モータ" };
 const LINK_LABEL: Record<CheckLink, string> = {
   "battery-inverter": "電池 → インバータ",
   "inverter-motor": "インバータ → モータ",
   drive: "モータ → タイヤ",
   battery: "電池",
 };
-
-const r0 = (x: number) => x.toFixed(0);
-const r1 = (x: number) => (Math.abs(x) < 10 ? x.toFixed(1) : x.toFixed(0));
-
-function partsOf(kind: Kind): AnyPart[] {
-  return (kind === "battery" ? catalog.batteries : kind === "inverter" ? catalog.inverters : catalog.motors) as AnyPart[];
-}
-
-/** 名前を「本体」「かっこ内」「仮かどうか」に分ける */
-function splitName(name: string): { main: string; sub: string; tentative: boolean } {
-  const tentative = name.startsWith("仮：");
-  const s = tentative ? name.slice(2) : name;
-  const m = s.match(/^(.*?)（(.*)）$/);
-  return m ? { main: m[1], sub: m[2], tentative } : { main: s, sub: "", tentative };
-}
-
-export function motorPeakPower_kW(m: Motor): number {
-  const w = (rpm: number) => (rpm * 2 * Math.PI) / 60;
-  if (m.torqueCurve?.length) return Math.max(...m.torqueCurve.map(([rpm, t]) => t * w(rpm))) / 1000;
-  return (m.peakTorque_Nm * w(m.baseSpeed_rpm)) / 1000;
-}
-
-function specLine(kind: Kind, p: AnyPart): string {
-  if (kind === "battery") {
-    const b = p as Battery;
-    return `${r1(b.openCircuitVoltage_V)} V・${r0(b.capacity_Ah)} Ah・最大 ${r0(b.maxDischargeCurrent_A)} A・${r1(b.mass_kg)} kg`;
-  }
-  if (kind === "inverter") {
-    const i = p as Inverter;
-    return `${i.minInputVoltage_V > 0 ? r0(i.minInputVoltage_V) : ""}〜${r0(i.maxInputVoltage_V)} V・最大 ${r0(i.maxCurrent_A)} A・${r1(i.mass_kg)} kg`;
-  }
-  const m = p as Motor;
-  return `${r1(m.peakTorque_Nm)} Nm・${r1(motorPeakPower_kW(m))} kW・${r0(m.ratedVoltage_V)} V・${r1(m.mass_kg)} kg`;
-}
-
-/** 電圧だけの手早いチェック（カードに「合わない」印を付けるため）。問題があれば理由を返す */
-function voltageIssue(b: Battery, inv: Inverter, m: Motor): string | null {
-  const full = b.chargeVoltage_V ?? b.openCircuitVoltage_V;
-  if (full > inv.maxInputVoltage_V) return `インバータに電圧オーバー（${r0(full)} V ＞ ${r0(inv.maxInputVoltage_V)} V）`;
-  if (b.openCircuitVoltage_V < inv.minInputVoltage_V) return `インバータに電圧不足（${r0(b.openCircuitVoltage_V)} V ＜ ${r0(inv.minInputVoltage_V)} V）`;
-  if (full > m.maxVoltage_V) return `モータに電圧オーバー（${r0(full)} V ＞ ${r0(m.maxVoltage_V)} V）`;
-  return null;
-}
 
 type Status = "error" | "warn" | "ok";
 const STATUS_ICON: Record<Status, string> = { error: "✕", warn: "!", ok: "✓" };
@@ -93,11 +47,9 @@ export interface EasyDeps {
 }
 
 export class EasyView {
-  private tab: Kind = "motor";
-  private showAll = false;
+  private tray: PartTray;
   private openLink: CheckLink | null = null;
   private checks: CheckItem[] = [];
-  private suppressClick = false;
   private popKind: Kind | null = null;
   private show3d = false;
   private v3: { update(st: AppState, dark: boolean): void; dispose(): void } | null = null;
@@ -108,6 +60,11 @@ export class EasyView {
     private root: HTMLElement,
     private deps: EasyDeps,
   ) {
+    this.tray = new PartTray(root, {
+      getState: () => this.state,
+      onPick: (kind, p) => this.assign(kind, p),
+      dropTarget: (kind) => this.root.querySelector(this.show3d ? ".scene3d" : `.zone[data-kind="${kind}"]`)!,
+    });
     if (!document.getElementById("topview-defs")) {
       const d = document.createElement("div");
       d.id = "topview-defs";
@@ -119,23 +76,12 @@ export class EasyView {
   private get state(): AppState {
     return this.deps.getState();
   }
-  private get cat(): Category {
-    return this.state.preset.bodyStyle as Category;
-  }
 
   // ---------------- 骨組み ----------------
   render(): void {
     const st = this.state;
     this.root.innerHTML = `
-      <section class="easy-tray" aria-label="部品">
-        <h2>部品</h2>
-        <p class="muted small">部品を車体の上へドラッグ（クリックでも載る）</p>
-        <div class="tabs tray-tabs" role="tablist">
-          ${KINDS.map((k) => `<button role="tab" data-tab="${k}" aria-pressed="${k === this.tab}">${KIND_LABEL[k]}</button>`).join("")}
-        </div>
-        <div class="tray-list"></div>
-        <label class="small muted show-all"><input type="checkbox" ${this.showAll ? "checked" : ""}/> 他の車両向けの部品も出す</label>
-      </section>
+      ${this.tray.html()}
       <section class="easy-chassis" aria-label="車体">
         <div class="chassis-head">
           <h2>${esc(st.preset.name)}</h2>
@@ -157,20 +103,7 @@ export class EasyView {
           <p class="muted small lc-foot">図の上の部品はドラッグで動かせる。重心高があれば、加速中に後輪へ移る荷重もグリップに入る。<button class="linkish" data-lc="reset">配置を元に戻す</button></p>
         </div>
         <div class="links"></div>
-        <div class="wiring-card">
-          <div class="lc-k">配線（電線の太さの目安）</div>
-          <div class="wrun" data-w="dc">
-            <div class="wr-head"><b>電池 → インバータ</b><span class="muted small">＋と−の2本</span><select data-wsize="dc" aria-label="直流ケーブルの太さ">${CABLE_SIZES_MM2.map((v) => `<option value="${v}" ${v === st.wiring.dc_mm2 ? "selected" : ""}>${v} mm²</option>`).join("")}</select></div>
-            <label class="small wr-fuse">保護（ヒューズ・BMS の遮断電流）<input data-wfuse type="number" min="1" step="5" value="${st.wiring.fuse_A ?? ""}" placeholder="自動"/> A</label>
-            <div class="wr-body small"></div>
-          </div>
-          <div class="wrun" data-w="ac">
-            <div class="wr-head"><b>インバータ → モータ</b><span class="muted small">三相の3本</span><select data-wsize="ac" aria-label="三相ケーブルの太さ">${CABLE_SIZES_MM2.map((v) => `<option value="${v}" ${v === st.wiring.ac_mm2 ? "selected" : ""}>${v} mm²</option>`).join("")}</select></div>
-            <div class="wr-body small"></div>
-          </div>
-          <label class="small"><input data-winc type="checkbox" ${st.wiring.include ? "checked" : ""}/> 直流ケーブルの抵抗を計算に入れる（電池の内部抵抗に足す）</label>
-          <p class="muted small lc-foot">長さは上面図の引き回し×1.25＋0.15 m。許容電流は耐熱ビニル電線・単心・空中配線で連続して流せる控えめな目安（シリコンなど耐熱温度の高い電線はもっと流せるので、使う電線のカタログ値で確かめる）。既定のヒューズは電池の連続放電×1.25。直流の電線は、ヒューズや BMS が電流を止める値に耐える太さにする（計算上のピークではなく）。三相はモータの連続電流で見る。ピーク電流は短時間なら目安の${SHORT_TIME_FACTOR}倍までとみなす。</p>
-        </div>
+        ${wiringCardHtml(st.wiring)}
         <div class="wire-detail" aria-live="polite"></div>
       </section>
       <section class="easy-result" aria-label="結果">
@@ -192,21 +125,15 @@ export class EasyView {
         <button class="linkish to-detail">グラフや細かい数値は「詳細」で見る →</button>
       </section>`;
 
-    this.root.querySelectorAll<HTMLButtonElement>("[data-tab]").forEach((b) =>
-      b.addEventListener("click", () => this.setTab(b.dataset.tab as Kind)),
-    );
-    this.root.querySelector<HTMLInputElement>(".show-all input")!.addEventListener("change", (e) => {
-      this.showAll = (e.target as HTMLInputElement).checked;
-      this.renderTray();
-    });
+    this.tray.attach();
     // 図の中のクリック（部品＝一覧を切り替え、札＝理由を開く）
     this.root.querySelector(".scene")!.addEventListener("click", (e) => {
-      if (this.suppressClick) return;
+      if (justDragged()) return;
       const el = e.target as Element;
       const badge = el.closest("[data-link]") as SVGElement | null;
       if (badge) return this.toggleLink(badge.dataset.link as CheckLink);
       const zone = el.closest(".zone") as SVGElement | null;
-      if (zone) this.setTab(zone.dataset.kind as Kind);
+      if (zone) this.tray.setTab(zone.dataset.kind as Kind);
     });
     this.attachMove();
     this.root.querySelectorAll<HTMLButtonElement>("[data-view]").forEach((b) =>
@@ -219,26 +146,14 @@ export class EasyView {
       }),
     );
     if (this.show3d) void this.refresh3d();
-    this.root.querySelectorAll<HTMLSelectElement>("[data-wsize]").forEach((sel) =>
-      sel.addEventListener("change", () => {
-        const v = Number(sel.value);
-        if (sel.dataset.wsize === "dc") this.state.wiring.dc_mm2 = v;
-        else this.state.wiring.ac_mm2 = v;
+    attachWiringCard(this.root, {
+      getState: () => this.state,
+      onSizeChange: () => {
         this.renderScene();
         this.deps.onChange();
-      }),
-    );
-    this.root.querySelector<HTMLInputElement>("[data-wfuse]")!.addEventListener("input", (e) => {
-      const raw = (e.target as HTMLInputElement).value.trim();
-      const v = Number(raw);
-      if (raw === "") this.state.wiring.fuse_A = null;
-      else if (v > 0) this.state.wiring.fuse_A = v;
-      else return;
-      this.renderWiring();
-    });
-    this.root.querySelector<HTMLInputElement>("[data-winc]")!.addEventListener("change", (e) => {
-      this.state.wiring.include = (e.target as HTMLInputElement).checked;
-      this.deps.onChange();
+      },
+      onFuseChange: () => this.renderWiring(),
+      onIncludeChange: () => this.deps.onChange(),
     });
     this.root.querySelector<HTMLInputElement>('[data-lc="wb"]')!.addEventListener("input", (e) => {
       const v = Number((e.target as HTMLInputElement).value);
@@ -286,7 +201,7 @@ export class EasyView {
 
     this.renderScene();
     this.renderLinks();
-    this.renderTray();
+    this.tray.render();
     this.renderKnobs();
   }
 
@@ -324,35 +239,20 @@ export class EasyView {
       const k = 340 / svgEl.getBoundingClientRect().width; // 画面の px → 図の座標
       const start = cgInfo(this.state).boxes[kind];
       const c0 = { x: start.x + start.w / 2, y: start.y + start.h / 2 };
-      const sx = e.clientX;
-      const sy = e.clientY;
-      let moving = false;
       const L = layoutFor(this.state.bodyStyle);
-      const move = (ev: PointerEvent) => {
-        if (!moving) {
-          if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return;
-          moving = true;
-          this.root.classList.add("moving");
-        }
-        ev.preventDefault();
-        const p = clampCenter(kind, L, start.w, start.h, { x: c0.x + (ev.clientX - sx) * k, y: c0.y + (ev.clientY - sy) * k });
-        this.state.layout.pos[kind] = p;
-        this.renderScene();
-        this.deps.onChange();
-      };
-      const end = () => {
-        window.removeEventListener("pointermove", move);
-        window.removeEventListener("pointerup", end);
-        window.removeEventListener("pointercancel", end);
-        if (!moving) return;
-        this.root.classList.remove("moving");
-        this.suppressClick = true;
-        setTimeout(() => (this.suppressClick = false), 0);
-        this.renderScene();
-      };
-      window.addEventListener("pointermove", move);
-      window.addEventListener("pointerup", end);
-      window.addEventListener("pointercancel", end);
+      trackDrag(e, 5, {
+        start: () => this.root.classList.add("moving"),
+        move: (ev, dx, dy) => {
+          ev.preventDefault();
+          this.state.layout.pos[kind] = clampCenter(kind, L, start.w, start.h, { x: c0.x + dx * k, y: c0.y + dy * k });
+          this.renderScene();
+          this.deps.onChange();
+        },
+        end: () => {
+          this.root.classList.remove("moving");
+          this.renderScene();
+        },
+      });
     });
   }
 
@@ -361,16 +261,10 @@ export class EasyView {
     this.renderLinks();
   }
 
-  private setTab(k: Kind): void {
-    this.tab = k;
-    this.root.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-pressed", String((b as HTMLElement).dataset.tab === k)));
-    this.renderTray();
-  }
-
   private renderKnobs(): void {
     const v = this.state.vehicle;
     this.root.querySelector('[data-out="gear"]')!.textContent = v.gearRatio.toFixed(2);
-    this.root.querySelector('[data-out="driver"]')!.textContent = `${r0(v.driverMass_kg)} kg`;
+    this.root.querySelector('[data-out="driver"]')!.textContent = `${v.driverMass_kg.toFixed(0)} kg`;
   }
 
   // ---------------- 上面図 ----------------
@@ -407,7 +301,7 @@ export class EasyView {
     const zone = (k: Kind) => {
       const z = cg.boxes[k];
       const p = st[k] as AnyPart;
-      return `<g class="zone" data-kind="${k}"><rect x="${z.x - 4}" y="${z.y - 4}" width="${z.w + 8}" height="${z.h + 8}" rx="8"/><text x="${z.x + z.w / 2}" y="${z.y + z.h / 2 + 4}" text-anchor="middle">ここに載せる</text><title>${KIND_LABEL[k]}：${esc(p.name)}\n${specLine(k, p)}\nドラッグで動かす／クリックで${KIND_LABEL[k]}の一覧を出す</title></g>`;
+      return `<g class="zone" data-kind="${k}"><rect x="${z.x - 4}" y="${z.y - 4}" width="${z.w + 8}" height="${z.h + 8}" rx="8"/><text x="${z.x + z.w / 2}" y="${z.y + z.h / 2 + 4}" text-anchor="middle">ここに載せる</text><title>${KIND_LABEL_JA[k]}：${esc(p.name)}\n${specLine(k, p)}\nドラッグで動かす／クリックで${KIND_LABEL_JA[k]}の一覧を出す</title></g>`;
     };
 
     this.root.querySelector(".scene")!.innerHTML = `<svg viewBox="0 0 340 460" role="img" aria-label="車体を上から見た図。${esc(st.battery.name)}、${esc(st.inverter.name)}、${esc(st.motor.name)} を載せている">
@@ -429,40 +323,8 @@ export class EasyView {
     if (this.show3d) void this.refresh3d();
   }
 
-  /** 配線の欄：長さ・ピーク電流から電圧降下と発熱、太さの判定 */
   private renderWiring(): void {
-    const r = this.lastResult;
-    if (!r) return;
-    const st = this.state;
-    const len = cableLengths(st);
-    // 直流：電線はヒューズ・BMS が電流を止める値に耐える太さにする。
-    // 既定のヒューズは「電池の連続放電電流×1.25」を市販の定格に切り上げた値（短いパルスはヒューズの溶断特性の内側で通す）
-    const autoFuse = nextFuse(st.battery.maxDischargeCurrent_A * 1.25);
-    const fuse = st.wiring.fuse_A ?? autoFuse;
-    const fuseIn = this.root.querySelector<HTMLInputElement>("[data-wfuse]");
-    if (fuseIn) {
-      fuseIn.placeholder = `自動 ${autoFuse}`;
-      fuseIn.title = `空欄なら、電池の連続放電電流 ${st.battery.maxDischargeCurrent_A.toFixed(0)} A × 1.25 を市販の定格に切り上げた ${autoFuse} A`;
-    }
-    // 三相：モータ（無ければインバータ）の連続電流。どちらも無ければピーク値で見る
-    const acCont = st.motor.continuousCurrent_A ?? st.inverter.continuousCurrent_A ?? r.peakMotorCurrent_A;
-    const runs = [
-      { key: "dc", len: len.dc_m, mm2: st.wiring.dc_mm2, peak: r.peakBattCurrent_A, cont: fuse, what: "電池電流" },
-      { key: "ac", len: len.ac_m, mm2: st.wiring.ac_mm2, peak: r.peakMotorCurrent_A, cont: acCont, what: "相電流（推定）" },
-    ] as const;
-    for (const run of runs) {
-      const c = checkCable(run.key, run.len, run.mm2, run.peak, run.cont);
-      const icon = c.level === "ok" ? "✓" : c.level === "warn" ? "!" : "✕";
-      const verdict =
-        c.level === "ok"
-          ? `太さは足りる（${c.reason}）`
-          : c.level === "warn"
-            ? `少し細い（${c.reason}）${c.recommend_mm2 ? `。${c.recommend_mm2} mm² 以上が安心` : ""}`
-            : `細すぎる（${c.reason}）：${c.recommend_mm2 ? `${c.recommend_mm2} mm² 以上に` : "一番太い 95 mm² でも足りない。並列にするか保護の電流を下げる"}`;
-      const body = this.root.querySelector<HTMLElement>(`.wrun[data-w="${run.key}"] .wr-body`);
-      if (!body) continue;
-      body.innerHTML = `長さ 約 ${run.len.toFixed(2)} m × ${run.key === "dc" ? 2 : 3} 本・ピーク${run.what} ${run.peak.toFixed(0)} A<br>電圧降下 ${c.drop_V.toFixed(2)} V・発熱 ${c.peakLoss_W.toFixed(1)} W（ピーク時）<br><span class="wv ${c.level}"><b>${icon}</b> ${verdict}</span>`;
-    }
+    if (this.lastResult) renderWiringCard(this.root, this.state, this.lastResult);
   }
 
   private cgMarker(p: Pt): string {
@@ -511,46 +373,7 @@ export class EasyView {
       .join("")}</ul>`;
   }
 
-  // ---------------- 部品の一覧 ----------------
-  private cardHtml(kind: Kind, p: AnyPart): string {
-    const n = splitName(p.name);
-    const badges: string[] = [];
-    if (p.id === (this.state[kind] as AnyPart).id) badges.push('<span class="pc-badge using">載せている</span>');
-    const trio = { battery: this.state.battery, inverter: this.state.inverter, motor: this.state.motor, [kind]: p };
-    const issue = voltageIssue(trio.battery as Battery, trio.inverter as Inverter, trio.motor as Motor);
-    if (issue) badges.push(`<span class="pc-badge ng" title="${esc(issue)}">✕ 今の構成と電圧が合わない</span>`);
-    if (n.tentative) badges.push('<span class="pc-badge tmp" title="カタログ値ではない仮の値">仮の値</span>');
-    if ((p as { custom?: boolean }).custom) badges.push('<span class="pc-badge mine" title="自分で登録した部品">自作</span>');
-    return `
-      <span class="pc-thumb">${thumbSvg(kind, p, this.cat)}</span>
-      <span class="pc-body">
-        <span class="pc-name">${esc(n.main)}</span>
-        ${n.sub ? `<span class="pc-sub">${esc(n.sub)}</span>` : ""}
-        <span class="pc-spec">${specLine(kind, p)}</span>
-        ${badges.length ? `<span class="pc-badges">${badges.join("")}</span>` : ""}
-      </span>`;
-  }
-
-  private renderTray(): void {
-    const list = this.root.querySelector<HTMLElement>(".tray-list")!;
-    const parts = partsOf(this.tab).filter((p) => this.showAll || p.category === this.cat || (p as { custom?: boolean }).custom);
-    list.replaceChildren();
-    for (const p of parts) {
-      const b = document.createElement("button");
-      b.className = "pcard";
-      b.dataset.kind = this.tab;
-      b.dataset.id = p.id;
-      b.innerHTML = this.cardHtml(this.tab, p);
-      b.title = `車体の${KIND_LABEL[this.tab]}の場所へドラッグ（またはクリック）`;
-      this.attachDrag(b, this.tab, p);
-      b.addEventListener("click", () => {
-        if (this.suppressClick) return;
-        this.assign(this.tab, p);
-      });
-      list.append(b);
-    }
-  }
-
+  // ---------------- 部品の載せ替え ----------------
   private assign(kind: Kind, p: AnyPart): void {
     const st = this.state;
     if (kind === "battery") st.battery = structuredClone(p as Battery);
@@ -558,56 +381,8 @@ export class EasyView {
     else st.motor = structuredClone(p as Motor);
     this.popKind = kind;
     this.renderScene();
-    this.renderTray();
+    this.tray.render();
     this.deps.onChange();
-  }
-
-  // ---------------- ドラッグ＆ドロップ（マウス・タッチ共通） ----------------
-  private attachDrag(card: HTMLElement, kind: Kind, part: AnyPart): void {
-    card.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0) return;
-      const sx = e.clientX;
-      const sy = e.clientY;
-      const target = (this.show3d ? this.root.querySelector<HTMLElement>(".scene3d") : this.root.querySelector<SVGGElement>(`.zone[data-kind="${kind}"]`))!;
-      let ghost: HTMLElement | null = null;
-      let over = false;
-      const GW = 132;
-      const GH = 92;
-
-      const move = (ev: PointerEvent) => {
-        if (!ghost) {
-          if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
-          ghost = document.createElement("div");
-          ghost.className = "ghost-part";
-          ghost.innerHTML = thumbSvg(kind, part, this.cat, GW, GH) + `<span>${esc(splitName(part.name).main)}</span>`;
-          document.body.append(ghost);
-          card.classList.add("lifted");
-          this.root.classList.add("dragging");
-          target.classList.add("target");
-        }
-        ghost.style.transform = `translate(${ev.clientX - GW / 2}px, ${ev.clientY - GH / 2}px) rotate(-3deg)`;
-        const r = target.getBoundingClientRect();
-        const pad = 24; // 場所の少し外でも載るように
-        over = ev.clientX > r.left - pad && ev.clientX < r.right + pad && ev.clientY > r.top - pad && ev.clientY < r.bottom + pad;
-        target.classList.toggle("over", over);
-      };
-      const end = (ev: PointerEvent) => {
-        window.removeEventListener("pointermove", move);
-        window.removeEventListener("pointerup", end);
-        window.removeEventListener("pointercancel", end);
-        if (!ghost) return; // 動かしていなければクリックとして扱う
-        ghost.remove();
-        card.classList.remove("lifted");
-        this.root.classList.remove("dragging");
-        target.classList.remove("target", "over");
-        this.suppressClick = true;
-        setTimeout(() => (this.suppressClick = false), 0);
-        if (ev.type === "pointerup" && over) this.assign(kind, part);
-      };
-      window.addEventListener("pointermove", move);
-      window.addEventListener("pointerup", end);
-      window.addEventListener("pointercancel", end);
-    });
   }
 
   // ---------------- 結果 ----------------
@@ -666,7 +441,7 @@ export class EasyView {
     const share: Partial<Record<LimitGroup, number>> = {};
     for (const [k, s] of Object.entries(r.limitShare) as [LimitReason, number][]) share[LIMIT_GROUP[k]] = (share[LIMIT_GROUP[k]] ?? 0) + s;
     const [g, s] = (Object.entries(share) as [LimitGroup, number][]).sort((a, b) => b[1] - a[1])[0] ?? ["motor", 0];
-    const pct = `走行時間の ${r0(s * 100)}%`;
+    const pct = `走行時間の ${(s * 100).toFixed(0)}%`;
     const st = this.state;
     let text: string;
     switch (g) {
