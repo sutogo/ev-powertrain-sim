@@ -609,13 +609,13 @@ export class EasyView {
       const good = (dv < 0) === lowerIsBetter;
       return `<div class="delta ${good ? "good" : "bad"}">比較より ${dv > 0 ? "+" : "−"}${Math.abs(dv).toFixed(d)} ${unit}</div>`;
     };
-    const big = (k: string, v: string, unit: string, dl = "") =>
-      `<div class="bigstat"><div class="k">${k}</div><div class="v">${v}<small>${unit}</small></div>${dl}</div>`;
+    const big = (k: string, v: string, unit: string, dl = "", sub = "") =>
+      `<div class="bigstat"><div class="k">${k}</div><div class="v">${v}<small>${unit}</small></div>${sub ? `<div class="bsub">${sub}</div>` : ""}${dl}</div>`;
     const big3 = this.root.querySelector<HTMLElement>(".big3")!;
     big3.classList.toggle("broken", broken);
     big3.innerHTML = [
       big(`${D} m タイム`, result.timeToDistance_s == null ? "届かず" : result.timeToDistance_s.toFixed(2), result.timeToDistance_s == null ? "" : "秒", delta(result.timeToDistance_s, cmp?.result.timeToDistance_s, 2, "秒", true)),
-      big("最高速", result.topSpeed_kmh.toFixed(0), "km/h", delta(result.topSpeed_kmh, cmp?.result.topSpeed_kmh, 0, "km/h", false)),
+      big("最高速（長い直線）", result.topSpeed_kmh.toFixed(0), "km/h", delta(result.topSpeed_kmh, cmp?.result.topSpeed_kmh, 0, "km/h", false), `${D} m 地点では ${result.maxSpeedInRun_kmh.toFixed(0)} km/h`),
       big("総質量", result.totalMass_kg.toFixed(0), "kg", delta(result.totalMass_kg, cmp?.result.totalMass_kg, 0, "kg", true)),
     ].join("");
 
