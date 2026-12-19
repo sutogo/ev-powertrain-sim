@@ -16,7 +16,7 @@ export interface AppState {
   /** 上面図での部品の置き場所（中心、図の座標）と、駆動輪の荷重を配置から求めるか */
   layout: { pos: Partial<Record<"battery" | "inverter" | "motor", { x: number; y: number }>>; autoAxleLoad: boolean };
   /** 電線の太さ [mm²]（直流＝電池→インバータ、三相＝インバータ→モータ）と、直流側の抵抗を計算に入れるか */
-  wiring: { dc_mm2: number; ac_mm2: number; include: boolean };
+  wiring: { dc_mm2: number; ac_mm2: number; include: boolean; fuse_A?: number | null };
 }
 
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));

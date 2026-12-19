@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkCable, wireResistance } from "./wiring";
+import { checkCable, nextFuse, wireResistance } from "./wiring";
 
 describe("配線", () => {
   it("銅線 1 m・1 mm²・20℃ は 17.2 mΩ", () => {
@@ -15,11 +15,22 @@ describe("配線", () => {
     expect(ac.peakLoss_W).toBeCloseTo(3 * 100 * 100 * r1, 9);
   });
 
-  it("連続の目安以下は OK、2倍まで注意、それ以上は太さ不足で推奨の太さを返す", () => {
-    expect(checkCable("dc", 0.5, 25, 135).level).toBe("ok");
-    expect(checkCable("dc", 0.5, 25, 200).level).toBe("warn");
-    const bad = checkCable("dc", 0.5, 16, 300);
+  it("連続して耐えるべき電流（ヒューズ）で判定する：計算のピークが小さくてもヒューズが大きければ太さ不足", () => {
+    // 計算上は 105 A しか流れないが、ヒューズは 350 A
+    expect(checkCable("dc", 0.5, 25, 105, 100).level).toBe("ok");
+    expect(checkCable("dc", 0.5, 25, 105, 150).level).toBe("warn"); // 135 A < 150 A ≦ 135×1.25
+    const bad = checkCable("dc", 0.5, 25, 105, 350);
     expect(bad.level).toBe("error");
-    expect(bad.recommend_mm2).toBe(35); // 25 mm² は 135 A × 2 = 270 A で足りず、35 mm² は 330 A
+    expect(bad.recommend_mm2).toBeNull(); // 95 mm²（310 A）でも 350 A に届かない
+    expect(checkCable("dc", 0.5, 25, 105, 200).recommend_mm2).toBe(50); // 50 mm² は 205 A
+  });
+
+  it("ピークが短時間の目安を超えたら太さ不足", () => {
+    expect(checkCable("ac", 0.5, 16, 300, 50).level).toBe("error"); // 100 A × 2 = 200 A < 300 A
+  });
+
+  it("ヒューズは市販の定格に切り上げる", () => {
+    expect(nextFuse(105)).toBe(125);
+    expect(nextFuse(315)).toBe(350);
   });
 });

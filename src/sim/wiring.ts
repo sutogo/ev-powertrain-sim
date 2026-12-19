@@ -26,21 +26,37 @@ export interface CableCheck {
   /** 連続の許容電流の目安 [A] */
   ampacity_A: number;
   level: "ok" | "warn" | "error";
-  /** ピーク電流を短時間の目安以内で流せる最小の太さ [mm²] */
+  /** 判定を満たす最小の太さ [mm²] */
   recommend_mm2: number | null;
+  /** 判定の理由（画面表示用） */
+  reason: string;
 }
+
+/** 市販のヒューズの定格 [A] */
+export const FUSE_SIZES_A = [30, 40, 50, 60, 80, 100, 125, 150, 175, 200, 225, 250, 300, 350, 400, 450, 500, 600, 800];
+export const nextFuse = (a: number) => FUSE_SIZES_A.find((f) => f >= a) ?? Math.ceil(a / 100) * 100;
 
 /**
  * kind="dc"：電池→インバータの＋と−の2本。kind="ac"：インバータ→モータの三相3本（相電流は実効値）。
- * 判定：ピーク電流が連続の目安以下なら OK、短時間の目安（×SHORT_TIME_FACTOR）以下なら注意、それを超えたら太さ不足。
+ * cont_A：電線が連続して耐えるべき電流。直流はヒューズ・BMS の遮断電流（電線はそれ以上に耐える太さにする）、
+ *         三相はモータの連続電流。peak_A：計算上のピーク電流（電圧降下と発熱の計算に使う）。
+ * 判定：cont_A が連続の目安以下、かつ peak_A が短時間の目安（×SHORT_TIME_FACTOR）以下なら OK。
+ *       cont_A が目安を超える（1.25 倍まで）なら注意、それ以上か peak_A が短時間の目安を超えたら太さ不足。
  */
-export function checkCable(kind: "dc" | "ac", length_m: number, size_mm2: number, peak_A: number): CableCheck {
+export function checkCable(kind: "dc" | "ac", length_m: number, size_mm2: number, peak_A: number, cont_A: number = peak_A): CableCheck {
   const r1 = wireResistance(length_m, size_mm2);
   const n = kind === "dc" ? 2 : 3;
   const resistance = kind === "dc" ? 2 * r1 : r1;
   const amp = AMPACITY_A[size_mm2] ?? 0;
-  const level = peak_A <= amp ? "ok" : peak_A <= amp * SHORT_TIME_FACTOR ? "warn" : "error";
-  const rec = CABLE_SIZES_MM2.find((s) => peak_A <= AMPACITY_A[s] * SHORT_TIME_FACTOR) ?? null;
+  const tooHot = peak_A > amp * SHORT_TIME_FACTOR;
+  const level = cont_A > amp * 1.25 || tooHot ? "error" : cont_A > amp ? "warn" : "ok";
+  const rec = CABLE_SIZES_MM2.find((s) => cont_A <= AMPACITY_A[s] && peak_A <= AMPACITY_A[s] * SHORT_TIME_FACTOR) ?? null;
+  const what = kind === "dc" ? "保護の電流" : "モータの連続電流";
+  const reason = tooHot
+    ? `ピーク ${peak_A.toFixed(0)} A が短時間の目安 ${(amp * SHORT_TIME_FACTOR).toFixed(0)} A を超える`
+    : cont_A > amp
+      ? `${what} ${cont_A.toFixed(0)} A が連続の目安 ${amp} A を超える`
+      : `${what} ${cont_A.toFixed(0)} A ≦ 連続の目安 ${amp} A`;
   return {
     resistance_ohm: resistance,
     drop_V: peak_A * resistance,
@@ -48,5 +64,6 @@ export function checkCable(kind: "dc" | "ac", length_m: number, size_mm2: number
     ampacity_A: amp,
     level,
     recommend_mm2: rec,
+    reason,
   };
 }
