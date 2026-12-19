@@ -12,6 +12,9 @@ import { getThemePref, isDark, onThemeChange, setThemePref, type ThemePref } fro
 import { applyThemeColors, GROUP_COLOR, GROUP_LABEL, GROUP_ORDER, LIMIT_GROUP, LIMIT_LABEL, type LimitGroup } from "./ui/labels";
 import { TrackView } from "./ui/track";
 
+import { applyCustom } from "./data/custom";
+applyCustom(); // 保存してある自作部品をカタログに足す
+
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 let state: AppState = stateFromPreset(catalog.presets[0]);

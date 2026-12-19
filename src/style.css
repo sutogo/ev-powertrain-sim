@@ -1243,3 +1243,44 @@ table.cmp tbody th {
 .bigstat .delta.same {
   color: var(--ink-2);
 }
+
+/* ---- 自作部品 ---- */
+.custom-wrap {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+}
+.custom-row {
+  display: flex;
+  gap: 6px;
+}
+.custom-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 6px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.custom-row button {
+  font-size: 12px;
+  white-space: nowrap;
+}
+button.danger {
+  color: var(--critical);
+}
+.custom-msg:empty {
+  display: none;
+}
+.custom-msg.err {
+  color: var(--critical);
+}
+.custom-io {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 6px 0;
+}
+.pc-badge.mine {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}

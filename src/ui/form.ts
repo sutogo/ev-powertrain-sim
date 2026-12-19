@@ -1,6 +1,7 @@
 // 左側の入力フォーム。状態（AppState）を直接書き換え、変更のたびに onChange を呼ぶ。
 import { CATEGORY_LABEL, catalog, type BodyStyle, type Category, type Preset } from "../data/catalog";
 import type { Battery, Inverter, Motor, OutputProfile, SimSettings, Vehicle } from "../sim/types";
+import { addCustom, customCount, exportCustomJson, mergeCustom, parseCustomJson, removeCustom, type PartKind } from "../data/custom";
 
 export interface AppState {
   preset: Preset;
@@ -156,7 +157,7 @@ function section(title: string, ...children: Node[]): HTMLElement {
   return det;
 }
 
-function partSelect<P extends { id: string; name: string; category: Category }>(
+function partSelect<P extends { id: string; name: string; category: Category; custom?: boolean }>(
   list: P[],
   currentId: string,
   onPick: (p: P) => void,
@@ -164,7 +165,17 @@ function partSelect<P extends { id: string; name: string; category: Category }>(
   const sel = h("select");
   for (const cat of ["kart", "formula"] as Category[]) {
     const g = h("optgroup", { label: CATEGORY_LABEL[cat] });
-    for (const p of list.filter((x) => x.category === cat)) {
+    for (const p of list.filter((x) => x.category === cat && !x.custom)) {
+      const o = h("option", { value: p.id }, p.name);
+      if (p.id === currentId) o.selected = true;
+      g.append(o);
+    }
+    sel.append(g);
+  }
+  const mine = list.filter((x) => x.custom);
+  if (mine.length) {
+    const g = h("optgroup", { label: "自作部品" });
+    for (const p of mine) {
       const o = h("option", { value: p.id }, p.name);
       if (p.id === currentId) o.selected = true;
       g.append(o);
@@ -194,6 +205,49 @@ export function renderForm(root: HTMLElement, state: AppState, onChange: () => v
     }
     return p.childNodes.length ? p : document.createTextNode("");
   };
+  // 今の値を自作部品として保存する行（自作部品なら上書き・削除）
+  const customRow = (kind: PartKind) => {
+    const part = state[kind] as (Motor | Inverter | Battery) & { custom?: boolean; category: Category };
+    const row = h("div", { class: "custom-row" });
+    const name = h("input", { type: "text", placeholder: "名前（例：部室のモータ）", "aria-label": "自作部品の名前" });
+    if (part.custom) name.value = part.name;
+    const save = h("button", {}, part.custom ? "上書き保存" : "この値を自作部品として保存");
+    const msg = h("p", { class: "note custom-msg" });
+    save.addEventListener("click", () => {
+      const p = clone(part) as unknown as Record<string, unknown>;
+      p.name = name.value.trim() || (part.custom ? part.name : `${part.name}（改）`);
+      p.category = state.preset.bodyStyle;
+      if (!part.custom) {
+        delete p.id;
+        delete p.source;
+        p.note = `「${part.name}」の値をもとに作った自作部品。${part.note ?? ""}`;
+      }
+      const r = addCustom(kind, p);
+      if (!r.part) {
+        msg.textContent = r.errors.join(" / ");
+        msg.classList.add("err");
+        return;
+      }
+      (state as unknown as Record<string, unknown>)[kind] = clone(r.part);
+      rerender();
+    });
+    row.append(name, save);
+    if (part.custom) {
+      const del = h("button", { class: "danger" }, "削除");
+      del.addEventListener("click", () => {
+        removeCustom(kind, part.id);
+        const list = (kind === "motor" ? catalog.motors : kind === "inverter" ? catalog.inverters : catalog.batteries) as { id: string; category: Category }[];
+        const fallback = list.find((p) => p.category === state.preset.bodyStyle) ?? list[0];
+        (state as unknown as Record<string, unknown>)[kind] = clone(fallback);
+        rerender();
+      });
+      row.append(del);
+    }
+    const wrap = h("div", { class: "custom-wrap" });
+    wrap.append(row, msg);
+    return wrap;
+  };
+
   root.append(
     section(
       "モータ",
@@ -203,6 +257,7 @@ export function renderForm(root: HTMLElement, state: AppState, onChange: () => v
       }),
       note(state.motor, state.motor.torqueCurve ? "トルク曲線データを使用中（基底回転数・最高回転数の欄は使われない。最大トルクはトルク定数の計算にだけ使う）。" : undefined),
       numberFields(state.motor, MOTOR_FIELDS, onChange),
+      customRow("motor"),
     ),
     section(
       "インバータ",
@@ -212,6 +267,7 @@ export function renderForm(root: HTMLElement, state: AppState, onChange: () => v
       }),
       note(state.inverter),
       numberFields(state.inverter, INVERTER_FIELDS, onChange),
+      customRow("inverter"),
     ),
     section(
       "バッテリ",
@@ -221,6 +277,7 @@ export function renderForm(root: HTMLElement, state: AppState, onChange: () => v
       }),
       note(state.battery),
       numberFields(state.battery, BATTERY_FIELDS, onChange),
+      customRow("battery"),
     ),
   );
 
@@ -286,4 +343,37 @@ export function renderForm(root: HTMLElement, state: AppState, onChange: () => v
   const vcLabel = h("label", { class: "check", for: "vc" });
   vcLabel.append(vc, " 電圧で基底回転数を補正（電圧降下を反映）");
   root.append(section("計算設定", numberFields(state.settings, SETTING_FIELDS, onChange), vcLabel));
+
+  // ---- 自作部品の読み書き ----
+  const io = h("div", { class: "custom-io" });
+  const file = h("input", { type: "file", accept: ".json,application/json" });
+  const fileLabel = h("label", { class: "file" }, "JSONを読み込む", file);
+  const exp = h("button", {}, "JSONで書き出す");
+  const result = h("div", { class: "note" });
+  file.addEventListener("change", async () => {
+    const f = file.files?.[0];
+    if (!f) return;
+    const { store, errors } = parseCustomJson(await f.text());
+    const n = mergeCustom(store);
+    file.value = "";
+    rerender();
+    const box = root.querySelector(".custom-io-result");
+    if (box) box.innerHTML = `${n} 個の部品を読み込んだ。${errors.length ? `<br><b>読めなかったもの：</b><br>${errors.map((e) => e.replace(/[&<>]/g, "")).join("<br>")}` : ""}`;
+  });
+  exp.addEventListener("click", () => {
+    const blob = new Blob([exportCustomJson()], { type: "application/json" });
+    const a = h("a", { href: URL.createObjectURL(blob), download: "自作部品.json" });
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+  io.append(fileLabel, exp);
+  result.classList.add("custom-io-result");
+  root.append(
+    section(
+      "自作部品の読み書き",
+      h("p", { class: "note" }, `登録済み ${customCount()} 個。自作部品はこのブラウザに保存される。JSON で書き出せば、ほかの人に渡したり別の端末に移したりできる。書式は parts.json の部品と同じ（docs/自作部品のJSON.md）。`),
+      io,
+      result,
+    ),
+  );
 }

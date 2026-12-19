@@ -301,6 +301,7 @@ export class EasyView {
     const issue = voltageIssue(trio.battery as Battery, trio.inverter as Inverter, trio.motor as Motor);
     if (issue) badges.push(`<span class="pc-badge ng" title="${esc(issue)}">✕ 今の構成と電圧が合わない</span>`);
     if (n.tentative) badges.push('<span class="pc-badge tmp" title="カタログ値ではない仮の値">仮の値</span>');
+    if ((p as { custom?: boolean }).custom) badges.push('<span class="pc-badge mine" title="自分で登録した部品">自作</span>');
     return `
       <span class="pc-thumb">${thumbSvg(kind, p, this.cat)}</span>
       <span class="pc-body">
@@ -313,7 +314,7 @@ export class EasyView {
 
   private renderTray(): void {
     const list = this.root.querySelector<HTMLElement>(".tray-list")!;
-    const parts = partsOf(this.tab).filter((p) => this.showAll || p.category === this.cat);
+    const parts = partsOf(this.tab).filter((p) => this.showAll || p.category === this.cat || (p as { custom?: boolean }).custom);
     list.replaceChildren();
     for (const p of parts) {
       const b = document.createElement("button");
