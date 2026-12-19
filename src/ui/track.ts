@@ -35,6 +35,8 @@ export class TrackView {
   private body: BodyStyle = "kart";
   private tireR = 0.14;
   private ghost: Ghost | null = null;
+  /** 比較用の構成（色つき・半透明で走る） */
+  private rival: Ghost | null = null;
 
   constructor(private canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext("2d")!;
@@ -61,6 +63,10 @@ export class TrackView {
 
   setGhost(g: Ghost | null): void {
     this.ghost = g;
+  }
+
+  setRival(g: Ghost | null): void {
+    this.rival = g;
   }
 
   private last: { s: SimSample; finished: boolean; finishTime: number | null } | null = null;
@@ -150,6 +156,17 @@ export class TrackView {
     }
 
     // 実測のゴースト
+    if (this.rival) {
+      const rx = interp(this.rival.t, this.rival.x, s.t);
+      ctx.save();
+      ctx.globalAlpha = 0.45;
+      this.car(sx(rx), groundY, ppm, rx, null);
+      ctx.restore();
+      ctx.fillStyle = this.pal.ghostText;
+      ctx.font = '600 11px system-ui, "Segoe UI", sans-serif';
+      ctx.textAlign = "center";
+      ctx.fillText("比較", sx(rx), groundY - this.carLength() * ppm * 0.5);
+    }
     if (this.ghost) {
       const gx = interp(this.ghost.t, this.ghost.x, s.t);
       ctx.save();
@@ -397,6 +414,13 @@ export class TrackView {
     ctx.beginPath();
     ctx.arc(pad + (w - pad * 2) * f, y, 5, 0, Math.PI * 2);
     ctx.fill();
+    if (this.rival) {
+      ctx.fillStyle = this.pal.ghostText;
+      const rx = interp(this.rival.t, this.rival.x, this.last?.s.t ?? 0);
+      ctx.beginPath();
+      ctx.arc(pad + (w - pad * 2) * Math.min(1, rx / this.distance), y, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
     if (this.ghost) {
       ctx.fillStyle = this.pal.ghostText;
       const gx = interp(this.ghost.t, this.ghost.x, this.last?.s.t ?? 0);

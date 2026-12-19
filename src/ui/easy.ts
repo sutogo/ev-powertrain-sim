@@ -88,6 +88,9 @@ export interface EasyDeps {
   getState(): AppState;
   onChange(): void;
   showDetail(): void;
+  saveCompare(): void;
+  clearCompare(): void;
+  swapCompare(): void;
 }
 
 export class EasyView {
@@ -139,6 +142,7 @@ export class EasyView {
       <section class="easy-result" aria-label="結果">
         <div id="easy-stage"></div>
         <div class="big3"></div>
+        <div class="cmp-bar"></div>
         <p class="hint"></p>
         <div class="knobs">
           <label>ギア比<input type="range" data-knob="gear" min="1.5" max="10" step="0.05" value="${st.vehicle.gearRatio}"/><output data-out="gear"></output></label>
@@ -387,7 +391,7 @@ export class EasyView {
   }
 
   // ---------------- 結果 ----------------
-  update(result: SimResult, checks: CheckItem[]): void {
+  update(result: SimResult, checks: CheckItem[], cmp: { result: SimResult; label: string } | null = null): void {
     this.checks = checks;
     if (!this.root.classList.contains("dragging")) this.renderScene();
     this.renderLinks();
@@ -395,15 +399,36 @@ export class EasyView {
     const st = this.state;
     const D = st.settings.distance_m;
     const broken = checks.some((c) => c.level === "error");
-    const big = (k: string, v: string, unit: string) =>
-      `<div class="bigstat"><div class="k">${k}</div><div class="v">${v}<small>${unit}</small></div></div>`;
+    /** 比較との差。lowerIsBetter で良し悪しの言葉を付ける */
+    const delta = (a: number | null, b: number | null | undefined, d: number, unit: string, lowerIsBetter: boolean) => {
+      if (!cmp || a == null || b == null) return "";
+      const dv = a - b;
+      if (Math.abs(dv) < 0.5 * 10 ** -d) return `<div class="delta same">比較と同じ</div>`;
+      const good = (dv < 0) === lowerIsBetter;
+      return `<div class="delta ${good ? "good" : "bad"}">比較より ${dv > 0 ? "+" : "−"}${Math.abs(dv).toFixed(d)} ${unit}</div>`;
+    };
+    const big = (k: string, v: string, unit: string, dl = "") =>
+      `<div class="bigstat"><div class="k">${k}</div><div class="v">${v}<small>${unit}</small></div>${dl}</div>`;
     const big3 = this.root.querySelector<HTMLElement>(".big3")!;
     big3.classList.toggle("broken", broken);
     big3.innerHTML = [
-      big(`${D} m タイム`, result.timeToDistance_s == null ? "届かず" : result.timeToDistance_s.toFixed(2), result.timeToDistance_s == null ? "" : "秒"),
-      big("最高速", result.topSpeed_kmh.toFixed(0), "km/h"),
-      big("総質量", result.totalMass_kg.toFixed(0), "kg"),
+      big(`${D} m タイム`, result.timeToDistance_s == null ? "届かず" : result.timeToDistance_s.toFixed(2), result.timeToDistance_s == null ? "" : "秒", delta(result.timeToDistance_s, cmp?.result.timeToDistance_s, 2, "秒", true)),
+      big("最高速", result.topSpeed_kmh.toFixed(0), "km/h", delta(result.topSpeed_kmh, cmp?.result.topSpeed_kmh, 0, "km/h", false)),
+      big("総質量", result.totalMass_kg.toFixed(0), "kg", delta(result.totalMass_kg, cmp?.result.totalMass_kg, 0, "kg", true)),
     ].join("");
+
+    const bar = this.root.querySelector<HTMLElement>(".cmp-bar")!;
+    bar.innerHTML = cmp
+      ? `<span class="small"><b>比較中：</b>${esc(cmp.label)}（走行画面の半透明の車）</span><span class="btns"><button data-cmp="save" title="今の構成で比較を置き換える">置き換え</button><button data-cmp="swap" title="今の構成と比較を入れ替える">入れ替え</button><button data-cmp="clear">やめる</button></span>`
+      : `<button data-cmp="save">この構成を比較用に残す</button><span class="muted small">残してから部品を替えると、どちらが速いか並べて走らせられる</span>`;
+    bar.querySelectorAll<HTMLButtonElement>("[data-cmp]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const k = b.dataset.cmp;
+        if (k === "save") this.deps.saveCompare();
+        else if (k === "swap") this.deps.swapCompare();
+        else this.deps.clearCompare();
+      }),
+    );
 
     const h = this.hint(result, checks);
     const p = this.root.querySelector<HTMLElement>(".hint")!;

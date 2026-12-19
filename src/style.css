@@ -24,6 +24,7 @@
   --shadow: rgba(0, 0, 0, 0.12);
   --scene-0: #f4f6f8;
   --scene-1: #e6e9ec;
+  --good-ink: #006c10;
   color-scheme: light;
   font-family: system-ui, -apple-system, "Segoe UI", "Yu Gothic UI", "Meiryo", sans-serif;
   color: var(--ink);
@@ -55,6 +56,7 @@
     --shadow: rgba(0, 0, 0, 0.5);
     --scene-0: #3a3e43;
     --scene-1: #25282c;
+  --good-ink: #53c556;
   }
 }
 :root[data-theme="dark"] {
@@ -80,6 +82,7 @@
   --shadow: rgba(0, 0, 0, 0.5);
   --scene-0: #3a3e43;
   --scene-1: #25282c;
+  --good-ink: #53c556;
 }
 * {
   box-sizing: border-box;
@@ -1171,4 +1174,72 @@ input:not([type="range"]):not([type="checkbox"]):not([type="file"]) {
     position: static;
     max-height: none;
   }
+}
+
+/* ---- 構成の比較 ---- */
+.cmp-box {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  margin: 16px 0;
+}
+.cmp-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.cmp-head h2 {
+  margin: 0;
+}
+.btns {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+table.cmp {
+  border-collapse: collapse;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+table.cmp th,
+table.cmp td {
+  text-align: left;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line);
+}
+table.cmp thead th {
+  color: var(--ink-2);
+  font-weight: 600;
+  font-size: 12px;
+}
+table.cmp tbody th {
+  font-weight: 400;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.cmp-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: -2px 0 10px;
+}
+.cmp-bar .btns {
+  margin-left: auto;
+}
+.bigstat .delta {
+  font-size: 12px;
+  margin-top: 2px;
+}
+.bigstat .delta.good {
+  color: var(--good-ink);
+}
+.bigstat .delta.bad {
+  color: var(--critical);
+}
+.bigstat .delta.same {
+  color: var(--ink-2);
 }

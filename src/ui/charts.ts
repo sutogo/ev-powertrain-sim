@@ -155,9 +155,12 @@ export class ChartSet {
     return [this.speed, this.current, this.power, this.voltage];
   }
 
-  update(cfg: SimConfig, r: SimResult, measured: MeasuredData | null): void {
+  update(cfg: SimConfig, r: SimResult, measured: MeasuredData | null, cmp: { cfg: SimConfig; result: SimResult } | null = null): void {
     const S = thin(r.samples);
-    const tMax = r.samples[r.samples.length - 1].t;
+    const C = cmp ? thin(cmp.result.samples) : null;
+    // 比較用の構成は同じ色の破線（色＝量、線の種類＝構成）
+    const dash = (label: string, data: Pt[], color: string) => line(`${label}（比較）`, data, color, { borderDash: [5, 4], borderWidth: 1.6 });
+    const tMax = Math.max(r.samples[r.samples.length - 1].t, C ? C[C.length - 1].t : 0);
     const tAxisMax = Math.max(tMax, measured ? Math.min(measured.t[measured.t.length - 1], tMax * 1.5) : 0);
     for (const c of this.timeCharts) {
       c.options.scales!.x!.min = 0;
@@ -166,6 +169,7 @@ export class ChartSet {
 
     // 車速
     const sp: ChartDataset<"line", Pt[]>[] = [line("シミュレーション", S.map((s) => ({ x: s.t, y: s.v * 3.6 })), SERIES[0])];
+    if (C) sp.push(dash("シミュレーション", C.map((s) => ({ x: s.t, y: s.v * 3.6 })), SERIES[0]));
     if (measured?.v) sp.push(measuredDots("実測", measured.t.map((t, k) => ({ x: t, y: measured.v![k] * 3.6 }))));
     this.speed.data.datasets = sp;
     this.speed.options.plugins!.legend!.display = sp.length > 1;
@@ -175,6 +179,11 @@ export class ChartSet {
       line("バッテリ電流", S.map((s) => ({ x: s.t, y: s.battCurrent_A })), SERIES[0]),
       line("モータ相電流（推定）", S.map((s) => ({ x: s.t, y: s.motorCurrent_A })), SERIES[1]),
     ];
+    if (C)
+      cur.push(
+        dash("バッテリ電流", C.map((s) => ({ x: s.t, y: s.battCurrent_A })), SERIES[0]),
+        dash("モータ相電流", C.map((s) => ({ x: s.t, y: s.motorCurrent_A })), SERIES[1]),
+      );
     if (measured?.battCurrent)
       cur.push(measuredDots("実測バッテリ電流", measured.t.map((t, k) => ({ x: t, y: measured.battCurrent![k] }))));
     this.current.data.datasets = cur;
@@ -183,14 +192,18 @@ export class ChartSet {
     this.power.data.datasets = [
       line("バッテリ出力", S.map((s) => ({ x: s.t, y: s.battPower_kW })), SERIES[0]),
       line("モータ機械出力", S.map((s) => ({ x: s.t, y: s.mechPower_kW })), SERIES[1]),
+      ...(C
+        ? [dash("バッテリ出力", C.map((s) => ({ x: s.t, y: s.battPower_kW })), SERIES[0]), dash("モータ機械出力", C.map((s) => ({ x: s.t, y: s.mechPower_kW })), SERIES[1])]
+        : []),
     ];
 
     // 電圧
     this.voltage.data.datasets = [line("端子電圧", S.map((s) => ({ x: s.t, y: s.battVoltage_V })), SERIES[0])];
-    this.voltage.options.plugins!.legend!.display = false;
+    if (C) this.voltage.data.datasets.push(dash("端子電圧", C.map((s) => ({ x: s.t, y: s.battVoltage_V })), SERIES[0]));
+    this.voltage.options.plugins!.legend!.display = !!C;
 
     // 駆動力-車速線図
-    const vMax = Math.max(r.topSpeed_kmh * 1.15, r.maxSpeedInRun_kmh * 1.1, 10) / 3.6;
+    const vMax = Math.max(r.topSpeed_kmh * 1.15, r.maxSpeedInRun_kmh * 1.1, cmp ? cmp.result.topSpeed_kmh * 1.15 : 0, 10) / 3.6;
     const tc = tractionCurve(cfg, vMax, 240);
     const grip = tc[0].gripForce_N;
     const curveMax = Math.max(...tc.map((s) => s.curveForce_N));
@@ -200,6 +213,10 @@ export class ChartSet {
       line("グリップ限界", tc.map((s) => ({ x: s.v * 3.6, y: s.gripForce_N })), SERIES[2], { borderDash: [2, 3] }),
       line("走行抵抗", tc.map((s) => ({ x: s.v * 3.6, y: s.resistForce_N })), INK.secondary),
     ];
+    if (cmp) {
+      const tb = tractionCurve(cmp.cfg, vMax, 240);
+      this.traction.data.datasets.push(dash("使える駆動力", tb.map((s) => ({ x: s.v * 3.6, y: s.driveForce_N })), SERIES[0]));
+    }
     this.traction.options.scales!.x!.min = 0;
     this.traction.options.scales!.x!.max = Math.ceil(vMax * 3.6);
     this.traction.options.scales!.y!.max = Math.ceil((Math.max(grip, curveMax) * 1.15) / 100) * 100;
@@ -211,8 +228,9 @@ export class ChartSet {
       line("最大トルク曲線（その時の電圧）", curve.map((s) => ({ x: s.motorSpeed_rpm, y: (s.curveForce_N * (cfg.vehicle.tireDiameter_mm / 2000)) / (cfg.vehicle.gearRatio * cfg.vehicle.gearEfficiency) })), INK.secondary, { borderDash: [6, 4] }),
       line("この走行の動作点", S.map((s) => ({ x: s.motorSpeed_rpm, y: s.motorTorque_Nm })), SERIES[0]),
     ];
+    if (C) this.torque.data.datasets.push(dash("動作点", C.map((s) => ({ x: s.motorSpeed_rpm, y: s.motorTorque_Nm })), SERIES[0]));
     this.torque.options.scales!.x!.min = 0;
-    this.torque.options.scales!.x!.max = Math.ceil(cfg.motor.maxSpeed_rpm / 500) * 500;
+    this.torque.options.scales!.x!.max = Math.ceil(Math.max(cfg.motor.maxSpeed_rpm, cmp ? cmp.cfg.motor.maxSpeed_rpm : 0) / 500) * 500;
     this.torque.options.plugins!.tooltip!.callbacks!.title = (items) => (items.length ? `${items[0].parsed.x?.toFixed(0)} rpm` : "");
 
     for (const c of [...this.timeCharts, this.traction, this.torque]) c.update("none");
