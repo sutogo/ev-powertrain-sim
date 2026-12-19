@@ -15,6 +15,8 @@ export interface AppState {
   sprocket: { drive: number; driven: number };
   /** 上面図での部品の置き場所（中心、図の座標）と、駆動輪の荷重を配置から求めるか */
   layout: { pos: Partial<Record<"battery" | "inverter" | "motor", { x: number; y: number }>>; autoAxleLoad: boolean };
+  /** 電線の太さ [mm²]（直流＝電池→インバータ、三相＝インバータ→モータ）と、直流側の抵抗を計算に入れるか */
+  wiring: { dc_mm2: number; ac_mm2: number; include: boolean };
 }
 
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
@@ -41,6 +43,7 @@ export function stateFromPreset(preset: Preset): AppState {
     },
     sprocket: clone(preset.sprocket),
     layout: { pos: {}, autoAxleLoad: true },
+    wiring: preset.bodyStyle === "formula" ? { dc_mm2: 35, ac_mm2: 25, include: true } : { dc_mm2: 25, ac_mm2: 25, include: true },
   };
 }
 

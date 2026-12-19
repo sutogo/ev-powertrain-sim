@@ -5,17 +5,15 @@ import type { CheckItem, CheckLevel, CheckLink } from "../sim/checks";
 import type { Battery, Inverter, LimitReason, Motor, SimResult } from "../sim/types";
 import type { AppState } from "./form";
 import { LIMIT_GROUP, type LimitGroup } from "./labels";
-import { cgInfo } from "./layoutcalc";
+import { cableLengths, cgInfo, ports } from "./layoutcalc";
+import { CABLE_SIZES_MM2, checkCable, SHORT_TIME_FACTOR } from "../sim/wiring";
 import {
   DEFS_SVG,
   batterySvg,
-  batteryTerminals,
   cablePath,
   clampCenter,
-  inverterPorts,
   inverterSvg,
   layoutFor,
-  motorPorts,
   motorSvg,
   thumbSvg,
   type Kind,
@@ -101,6 +99,7 @@ export class EasyView {
   private checks: CheckItem[] = [];
   private suppressClick = false;
   private popKind: Kind | null = null;
+  private lastResult: SimResult | null = null;
 
   constructor(
     private root: HTMLElement,
@@ -148,6 +147,19 @@ export class EasyView {
           <p class="muted small lc-foot">図の上の部品はドラッグで動かせる。重心高があれば、加速中に後輪へ移る荷重もグリップに入る。<button class="linkish" data-lc="reset">配置を元に戻す</button></p>
         </div>
         <div class="links"></div>
+        <div class="wiring-card">
+          <div class="lc-k">配線（電線の太さの目安）</div>
+          <div class="wrun" data-w="dc">
+            <div class="wr-head"><b>電池 → インバータ</b><span class="muted small">＋と−の2本</span><select data-wsize="dc" aria-label="直流ケーブルの太さ">${CABLE_SIZES_MM2.map((v) => `<option value="${v}" ${v === st.wiring.dc_mm2 ? "selected" : ""}>${v} mm²</option>`).join("")}</select></div>
+            <div class="wr-body small"></div>
+          </div>
+          <div class="wrun" data-w="ac">
+            <div class="wr-head"><b>インバータ → モータ</b><span class="muted small">三相の3本</span><select data-wsize="ac" aria-label="三相ケーブルの太さ">${CABLE_SIZES_MM2.map((v) => `<option value="${v}" ${v === st.wiring.ac_mm2 ? "selected" : ""}>${v} mm²</option>`).join("")}</select></div>
+            <div class="wr-body small"></div>
+          </div>
+          <label class="small"><input data-winc type="checkbox" ${st.wiring.include ? "checked" : ""}/> 直流ケーブルの抵抗を計算に入れる（電池の内部抵抗に足す）</label>
+          <p class="muted small lc-foot">長さは上面図の引き回し×1.25＋0.15 m。許容電流は単心・空中配線で連続して流せる目安で、加速の数秒なら${SHORT_TIME_FACTOR}倍までを「注意」とする。</p>
+        </div>
         <div class="wire-detail" aria-live="polite"></div>
       </section>
       <section class="easy-result" aria-label="結果">
@@ -186,6 +198,19 @@ export class EasyView {
       if (zone) this.setTab(zone.dataset.kind as Kind);
     });
     this.attachMove();
+    this.root.querySelectorAll<HTMLSelectElement>("[data-wsize]").forEach((sel) =>
+      sel.addEventListener("change", () => {
+        const v = Number(sel.value);
+        if (sel.dataset.wsize === "dc") this.state.wiring.dc_mm2 = v;
+        else this.state.wiring.ac_mm2 = v;
+        this.renderScene();
+        this.deps.onChange();
+      }),
+    );
+    this.root.querySelector<HTMLInputElement>("[data-winc]")!.addEventListener("change", (e) => {
+      this.state.wiring.include = (e.target as HTMLInputElement).checked;
+      this.deps.onChange();
+    });
     this.root.querySelector<HTMLInputElement>('[data-lc="wb"]')!.addEventListener("input", (e) => {
       const v = Number((e.target as HTMLInputElement).value);
       if (v >= 500 && v <= 3000) {
@@ -309,19 +334,17 @@ export class EasyView {
     const cg = cgInfo(st);
     const { battery: bb, inverter: ib, motor: mb } = cg.boxes;
     // 端子は相手のいる側に付ける
-    const battSide = ib.x + ib.w / 2 >= bb.x + bb.w / 2 ? "right" : "left";
-    const dcSide = battSide === "right" ? "left" : "right";
-    const bt = batteryTerminals(bb, battSide);
-    const ip = inverterPorts(ib, dcSide);
-    const mp = motorPorts(mb);
+    const { battSide, dcSide, bt, ip, mp } = ports(st, cg.boxes);
 
     const part = (k: Kind, body: string) => `<g class="part${this.popKind === k ? " pop" : ""}" data-kind="${k}">${body}</g>`;
-    const cable = (d: string, st: Status) =>
-      `<path d="${d}" class="cable-under"/><path d="${d}" class="cable ${st}"/>${st !== "error" ? `<path d="${d}" class="flow ${st}"/>` : ""}`;
+    // 線の太さは電線の断面積に合わせる
+    const cw = (mm2: number) => 1.4 + Math.sqrt(mm2) * 0.36;
+    const cable = (d: string, st: Status, mm2: number) =>
+      `<path d="${d}" class="cable-under" style="stroke-width:${(cw(mm2) + 1.6).toFixed(2)}px"/><path d="${d}" class="cable ${st}" style="stroke-width:${cw(mm2).toFixed(2)}px"/>${st !== "error" ? `<path d="${d}" class="flow ${st}"/>` : ""}`;
     const sDC = this.linkStatus("battery-inverter");
     const sAC = this.linkStatus("inverter-motor");
-    const dc = cable(cablePath(bt.pos, ip.pos, "h"), sDC) + cable(cablePath(bt.neg, ip.neg, "h"), sDC);
-    const ac = ip.ac.map((a, i) => cable(cablePath(a, mp.ac[i], "v"), sAC)).join("");
+    const dc = cable(cablePath(bt.pos, ip.pos, "h"), sDC, st.wiring.dc_mm2) + cable(cablePath(bt.neg, ip.neg, "h"), sDC, st.wiring.dc_mm2);
+    const ac = ip.ac.map((a, i) => cable(cablePath(a, mp.ac[i], "v"), sAC, st.wiring.ac_mm2)).join("");
 
     const badge = (link: CheckLink, at: Pt, s: Status) =>
       `<g class="badge ${s}" data-link="${link}" transform="translate(${at.x.toFixed(1)} ${at.y.toFixed(1)})" role="button" tabindex="0" aria-label="${LINK_LABEL[link]}：${STATUS_LABEL[s]}"><circle r="10"/><text y="4">${STATUS_ICON[s]}</text></g>`;
@@ -351,6 +374,31 @@ export class EasyView {
     </svg>`;
     this.popKind = null;
     this.renderLayoutStats(cg);
+  }
+
+  /** 配線の欄：長さ・ピーク電流から電圧降下と発熱、太さの判定 */
+  private renderWiring(): void {
+    const r = this.lastResult;
+    if (!r) return;
+    const st = this.state;
+    const len = cableLengths(st);
+    const runs = [
+      { key: "dc", len: len.dc_m, mm2: st.wiring.dc_mm2, peak: r.peakBattCurrent_A, what: "電池電流" },
+      { key: "ac", len: len.ac_m, mm2: st.wiring.ac_mm2, peak: r.peakMotorCurrent_A, what: "相電流（推定）" },
+    ] as const;
+    for (const run of runs) {
+      const c = checkCable(run.key, run.len, run.mm2, run.peak);
+      const icon = c.level === "ok" ? "✓" : c.level === "warn" ? "!" : "✕";
+      const verdict =
+        c.level === "ok"
+          ? `太さは足りる（連続の目安 ${c.ampacity_A} A）`
+          : c.level === "warn"
+            ? `数秒なら可。連続の目安 ${c.ampacity_A} A を超える`
+            : `細すぎる：${c.recommend_mm2 ? `${c.recommend_mm2} mm² 以上に` : "もっと太い線が要る"}`;
+      const body = this.root.querySelector<HTMLElement>(`.wrun[data-w="${run.key}"] .wr-body`);
+      if (!body) continue;
+      body.innerHTML = `長さ 約 ${run.len.toFixed(2)} m × ${run.key === "dc" ? 2 : 3} 本・ピーク${run.what} ${run.peak.toFixed(0)} A<br>電圧降下 ${c.drop_V.toFixed(2)} V・発熱 ${c.peakLoss_W.toFixed(1)} W（ピーク時）<br><span class="wv ${c.level}"><b>${icon}</b> ${verdict}</span>`;
+    }
   }
 
   private cgMarker(p: Pt): string {
@@ -501,6 +549,8 @@ export class EasyView {
   // ---------------- 結果 ----------------
   update(result: SimResult, checks: CheckItem[], cmp: { result: SimResult; label: string } | null = null): void {
     this.checks = checks;
+    this.lastResult = result;
+    this.renderWiring();
     if (!this.root.classList.contains("dragging") && !this.root.classList.contains("moving")) this.renderScene();
     this.renderLinks();
 

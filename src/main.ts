@@ -8,7 +8,8 @@ import { ChartSet } from "./ui/charts";
 import type { CheckItem } from "./sim/checks";
 import { EasyView } from "./ui/easy";
 import { LapView } from "./ui/lap";
-import { cgInfo } from "./ui/layoutcalc";
+import { cableLengths, cgInfo } from "./ui/layoutcalc";
+import { wireResistance } from "./sim/wiring";
 import { renderForm, stateFromPreset, type AppState } from "./ui/form";
 import { getThemePref, isDark, onThemeChange, setThemePref, type ThemePref } from "./ui/theme";
 import { applyThemeColors, GROUP_COLOR, GROUP_LABEL, GROUP_ORDER, LIMIT_GROUP, LIMIT_LABEL, type LimitGroup } from "./ui/labels";
@@ -77,7 +78,11 @@ function renderPresetTabs(): void {
 function configOf(s: AppState): SimConfig {
   // 駆動輪の荷重は、部品配置から求めた重心で決める（切り替え可能）
   const vehicle = s.layout?.autoAxleLoad ? { ...s.vehicle, drivenAxleLoadFraction: cgInfo(s).rearFrac } : s.vehicle;
-  return { motor: s.motor, inverter: s.inverter, battery: s.battery, vehicle, profile: s.profile, settings: s.settings };
+  // 直流ケーブル（＋と−の往復）の抵抗を電池の内部抵抗に足す
+  const battery = s.wiring?.include
+    ? { ...s.battery, internalResistance_ohm: s.battery.internalResistance_ohm + 2 * wireResistance(cableLengths(s).dc_m, s.wiring.dc_mm2) }
+    : s.battery;
+  return { motor: s.motor, inverter: s.inverter, battery, vehicle, profile: s.profile, settings: s.settings };
 }
 const config = () => configOf(state);
 
