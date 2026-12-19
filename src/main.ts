@@ -1,7 +1,8 @@
 import "./style.css";
 import { catalog } from "./data/catalog";
 import { checkConfig } from "./sim/checks";
-import { compare, parseMeasuredCsv, resultToCsv, type MeasuredData } from "./sim/measured";
+import { resultToCsv, type MeasuredData } from "./sim/measured";
+import { Gate1View } from "./ui/gate1";
 import { derive, sampleAt, simulate } from "./sim/simulate";
 import type { LimitReason, SimConfig, SimResult } from "./sim/types";
 import { ChartSet } from "./ui/charts";
@@ -41,6 +42,26 @@ const easy = new EasyView($("easy"), {
   saveCompare: () => saveCompare(),
   clearCompare: () => clearCompare(),
   swapCompare: () => swapCompare(),
+});
+
+// ゲート1：実測との答え合わせ（詳細画面）
+const gate1 = new Gate1View($("gate1"), {
+  getConfig: () => config(),
+  onShownChange: (m) => {
+    measured = m;
+    track.setGhost(m?.x ? { t: m.t, x: m.x } : null);
+    recompute();
+  },
+  applyFit: (p) => {
+    if (p.tireFriction != null) state.vehicle.tireFriction = Math.round(p.tireFriction * 1000) / 1000;
+    if (p.rollingResistance != null) state.vehicle.rollingResistance = Math.round(p.rollingResistance * 10000) / 10000;
+    if (p.dragScale != null) state.vehicle.dragCoefficient = Math.round(state.vehicle.dragCoefficient * p.dragScale * 1000) / 1000;
+    if (p.effScale != null) state.motor.efficiency = Math.round(Math.min(0.99, state.motor.efficiency * p.effScale) * 1000) / 1000;
+    if (p.resistanceScale != null) state.battery.internalResistance_ohm = Math.round(state.battery.internalResistance_ohm * p.resistanceScale * 100000) / 100000;
+    if (p.dischargeScale != null) state.battery.maxDischargeCurrent_A = Math.round(state.battery.maxDischargeCurrent_A * p.dischargeScale);
+    renderForm($("form"), state, scheduleRecompute);
+    recompute();
+  },
 });
 
 const track = new TrackView($<HTMLCanvasElement>("track"));
@@ -184,7 +205,7 @@ function recompute(): void {
   renderCompareTable(result, cfg);
   if (mode === "easy") easy.update(result, items, cmp ? { result: cmp.result, label: cmp.label } : null);
   if (mode === "lap") lapView.update();
-  renderCompare();
+  gate1.update(result);
   charts.update(cfg, result, measured, cmp ? { cfg: cmp.cfg, result: cmp.result } : null);
   track.setRun(cfg.settings.distance_m, state.bodyStyle, cfg.vehicle.tireDiameter_mm);
   playback.t = Math.min(playback.t, endTime());
@@ -251,20 +272,6 @@ function renderChecks(all: CheckItem[]): void {
     .join("");
 }
 
-function renderCompare(): void {
-  const box = $("compare");
-  $("clear-csv").hidden = !measured;
-  if (!measured || !result) return;
-  const c = compare(result, measured, state.settings.distance_m);
-  const row = (k: string, v: string) => `<tr><th>${k}</th><td>${v}</td></tr>`;
-  const dt = c.measuredTimeToDistance_s != null && c.simTimeToDistance_s != null ? c.simTimeToDistance_s - c.measuredTimeToDistance_s : null;
-  box.innerHTML = `<p class="muted">読み込んだ列：${measured.columns.join("、")}（${measured.t.length} 行）</p><table>
-    ${row(`${state.settings.distance_m} m タイム（実測）`, `${fmt(c.measuredTimeToDistance_s)} s`)}
-    ${row(`${state.settings.distance_m} m タイム（計算）`, `${fmt(c.simTimeToDistance_s)} s${dt != null ? `（差 ${dt >= 0 ? "+" : ""}${dt.toFixed(2)} s、${((dt / c.measuredTimeToDistance_s!) * 100).toFixed(1)}%）` : ""}`)}
-    ${row("車速の差（RMS）", c.speedRmse_kmh == null ? "—" : `${c.speedRmse_kmh.toFixed(2)} km/h`)}
-    ${row("バッテリ電流の差（RMS）", c.currentRmse_A == null ? "—" : `${c.currentRmse_A.toFixed(1)} A`)}
-  </table>`;
-}
 
 // ---------------- 再生 ----------------
 const playback = { t: 0, playing: false, rate: 1, lastFrame: 0 };
@@ -338,26 +345,7 @@ $<HTMLSelectElement>("rate").addEventListener("change", (e) => {
 });
 
 // ---------------- 実測CSV・書き出し ----------------
-$<HTMLInputElement>("csv").addEventListener("change", async (e) => {
-  const input = e.target as HTMLInputElement;
-  const file = input.files?.[0];
-  if (!file) return;
-  try {
-    measured = parseMeasuredCsv(await file.text());
-    track.setGhost(measured.x ? { t: measured.t, x: measured.x } : null);
-    recompute();
-  } catch (err) {
-    $("compare").innerHTML = `<p style="color:var(--critical)">読み込めませんでした：${(err as Error).message}</p>`;
-  }
-  input.value = "";
-});
-$("clear-csv").addEventListener("click", () => {
-  measured = null;
-  track.setGhost(null);
-  $("compare").innerHTML = `<p class="muted">実測データを消しました。</p>`;
-  recompute();
-});
-$("export").addEventListener("click", () => {
+document.addEventListener("export-csv", () => {
   if (!result) return;
   const blob = new Blob(["﻿" + resultToCsv(result)], { type: "text/csv" });
   const a = document.createElement("a");

@@ -1620,3 +1620,86 @@ button.danger {
   outline: 3px dashed var(--accent);
   outline-offset: -3px;
 }
+
+/* ---- ゲート1 ---- */
+.gate1 h3 {
+  font-size: 13px;
+  margin: 16px 0 4px;
+}
+.gate1 .file {
+  font-size: 13px;
+}
+.g1-table td,
+.g1-table th {
+  vertical-align: middle;
+}
+.g1-criteria {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 10px 0;
+  font-size: 13px;
+}
+.g1-criteria input {
+  width: 56px;
+  padding: 2px 4px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  text-align: right;
+}
+.g1-verdict {
+  padding: 8px 12px;
+  border-radius: 8px;
+  margin-bottom: 8px;
+}
+.g1-verdict.pass {
+  background: var(--accent-soft);
+  border-left: 5px solid var(--good);
+}
+.g1-verdict.fail {
+  background: var(--crit-soft);
+  border-left: 5px solid var(--critical);
+}
+.g1-verdict.none {
+  background: var(--fill);
+  border-left: 5px solid var(--ink-3);
+}
+.ok-t {
+  color: var(--good-ink);
+  font-weight: 600;
+}
+.ng-t {
+  color: var(--critical);
+  font-weight: 600;
+}
+.warn-t {
+  font-size: 11px;
+  border-radius: 999px;
+  padding: 0 6px;
+  background: var(--warn-soft);
+  border: 1px solid var(--warn-line);
+}
+.err {
+  color: var(--critical);
+}
+.g1-splits {
+  overflow-x: auto;
+  margin-top: 8px;
+}
+.g1-splits td,
+.g1-splits th {
+  text-align: right;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+}
+.g1-keys {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 6px 0 8px;
+  font-size: 13px;
+}
+.g1-fitres {
+  margin-top: 8px;
+}

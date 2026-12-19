@@ -46,25 +46,12 @@
         <div id="results" class="cards"></div>
         <div id="limits" class="limits"></div>
 
-        <div class="two">
-          <section>
-            <h2>電気的な整合チェック</h2>
-            <ul id="checks" class="checks"></ul>
-          </section>
-          <section>
-            <h2>実測との比較</h2>
-            <div class="measured">
-              <label class="file">CSVを読み込む<input id="csv" type="file" accept=".csv,.txt,.tsv" /></label>
-              <button id="clear-csv" hidden>実測を消す</button>
-              <button id="export">計算結果をCSVで保存</button>
-            </div>
-            <div id="compare" class="compare">
-              <p class="muted">
-                列：<code>time_s, speed_kmh, batt_current_A</code>（任意で <code>distance_m</code>）。見出しの単位で km/h と m/s を見分ける。読み込むとグラフに点で重なり、走行画面に半透明の「実測」車が走る。
-              </p>
-            </div>
-          </section>
-        </div>
+        <section class="cmp-box">
+          <h2>電気的な整合チェック</h2>
+          <ul id="checks" class="checks"></ul>
+        </section>
+
+        <section id="gate1" class="cmp-box gate1"></section>
 
         <section class="cmp-box">
           <div class="cmp-head">
