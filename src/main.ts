@@ -7,6 +7,7 @@ import type { LimitReason, SimConfig, SimResult } from "./sim/types";
 import { ChartSet } from "./ui/charts";
 import type { CheckItem } from "./sim/checks";
 import { EasyView } from "./ui/easy";
+import { LapView } from "./ui/lap";
 import { renderForm, stateFromPreset, type AppState } from "./ui/form";
 import { getThemePref, isDark, onThemeChange, setThemePref, type ThemePref } from "./ui/theme";
 import { applyThemeColors, GROUP_COLOR, GROUP_LABEL, GROUP_ORDER, LIMIT_GROUP, LIMIT_LABEL, type LimitGroup } from "./ui/labels";
@@ -21,8 +22,15 @@ let state: AppState = stateFromPreset(catalog.presets[0]);
 let result: SimResult | null = null;
 let measured: MeasuredData | null = null;
 
-type Mode = "easy" | "detail";
-let mode: Mode = localStorage.getItem("ev-sim-mode") === "detail" ? "detail" : "easy";
+type Mode = "easy" | "detail" | "lap";
+const savedMode = localStorage.getItem("ev-sim-mode");
+let mode: Mode = savedMode === "detail" || savedMode === "lap" ? savedMode : "easy";
+
+const lapView = new LapView($("lap"), {
+  getConfig: () => config(),
+  getCategory: () => state.preset.bodyStyle,
+  partsLabel: () => [state.motor, state.inverter, state.battery].map((p) => shortName(p.name)).join(" ＋ "),
+});
 
 const easy = new EasyView($("easy"), {
   getState: () => state,
@@ -167,6 +175,7 @@ function recompute(): void {
   renderChecks(items);
   renderCompareTable(result, cfg);
   if (mode === "easy") easy.update(result, items, cmp ? { result: cmp.result, label: cmp.label } : null);
+  if (mode === "lap") lapView.update();
   renderCompare();
   charts.update(cfg, result, measured, cmp ? { cfg: cmp.cfg, result: cmp.result } : null);
   track.setRun(cfg.settings.distance_m, state.bodyStyle, cfg.vehicle.tireDiameter_mm);
@@ -354,12 +363,16 @@ $("export").addEventListener("click", () => {
 function renderMode(): void {
   $("easy").hidden = mode !== "easy";
   $("detail").hidden = mode !== "detail";
+  $("lap").hidden = mode !== "lap";
+  if (mode !== "lap") lapView.stop();
   document.querySelectorAll<HTMLButtonElement>("#modes [data-mode]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
   // 走行画面は1つだけ。表示中の画面へ移す
   const box = $("stage-box");
   if (mode === "easy") {
     easy.render();
     $("easy-stage").append(box);
+  } else if (mode === "lap") {
+    lapView.render();
   } else {
     renderForm($("form"), state, scheduleRecompute);
     $("view").prepend(box);
@@ -382,6 +395,7 @@ const NEXT_THEME: Record<ThemePref, ThemePref> = { auto: "light", light: "dark",
 function applyTheme(dark: boolean): void {
   applyThemeColors(dark);
   charts.retheme();
+  lapView.retheme();
   track.setDark(dark);
   $("theme").textContent = THEME_LABEL[getThemePref()];
   $("theme").setAttribute("aria-label", `画面の明るさ：${THEME_LABEL[getThemePref()].slice(2)}（押すと切り替え）`);

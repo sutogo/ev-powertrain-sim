@@ -21,7 +21,7 @@ Chart.defaults.font.family = 'system-ui, -apple-system, "Segoe UI", "Yu Gothic U
 Chart.defaults.font.size = 11;
 Chart.defaults.color = INK.secondary;
 
-type Pt = { x: number; y: number };
+export type Pt = { x: number; y: number };
 
 /** 再生位置の縦線。options.plugins.cursor.x に値を入れて chart.draw() */
 const cursorPlugin: Plugin<"line"> = {
@@ -47,7 +47,7 @@ const cursorPlugin: Plugin<"line"> = {
   },
 };
 
-function makeChart(canvas: HTMLCanvasElement, xTitle: string, yTitle: string): Chart<"line", Pt[]> {
+export function makeChart(canvas: HTMLCanvasElement, xTitle: string, yTitle: string): Chart<"line", Pt[]> {
   return new Chart<"line", Pt[]>(canvas, {
     type: "line",
     data: { datasets: [] },
@@ -90,7 +90,18 @@ function makeChart(canvas: HTMLCanvasElement, xTitle: string, yTitle: string): C
   });
 }
 
-const line = (label: string, data: Pt[], color: string, extra: Partial<ChartDataset<"line", Pt[]>> = {}) =>
+/** テーマが変わったときに軸・凡例の色を入れ替える */
+export function rethemeChart(c: Chart<"line", Pt[]>): void {
+  Chart.defaults.color = INK.secondary;
+  for (const k of ["x", "y"] as const) {
+    const sc = c.options.scales![k] as { grid: { color: string }; border: { color: string } };
+    sc.grid.color = INK.grid;
+    sc.border.color = INK.axis;
+  }
+  c.options.plugins!.legend!.labels!.color = INK.secondary;
+}
+
+export const line = (label: string, data: Pt[], color: string, extra: Partial<ChartDataset<"line", Pt[]>> = {}) =>
   ({ label, data, borderColor: color, backgroundColor: color, ...extra }) as ChartDataset<"line", Pt[]>;
 
 const measuredDots = (label: string, data: Pt[]) =>
@@ -106,7 +117,7 @@ const measuredDots = (label: string, data: Pt[]) =>
   }) as ChartDataset<"line", Pt[]>;
 
 /** 点が多すぎるときは間引く */
-function thin<T>(arr: T[], max = 1200): T[] {
+export function thin<T>(arr: T[], max = 1200): T[] {
   if (arr.length <= max) return arr;
   const step = arr.length / max;
   const out: T[] = [];
@@ -140,15 +151,7 @@ export class ChartSet {
 
   /** テーマが変わったら軸・凡例の色を入れ替える（系列の色は次の update で入る） */
   retheme(): void {
-    Chart.defaults.color = INK.secondary;
-    for (const c of this.all) {
-      for (const k of ["x", "y"] as const) {
-        const sc = c.options.scales![k] as { grid: { color: string }; border: { color: string } };
-        sc.grid.color = INK.grid;
-        sc.border.color = INK.axis;
-      }
-      c.options.plugins!.legend!.labels!.color = INK.secondary;
-    }
+    for (const c of this.all) rethemeChart(c);
   }
 
   get timeCharts() {

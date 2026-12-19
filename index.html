@@ -7,17 +7,20 @@
   </head>
   <body>
     <header class="top">
-      <h1>EVパワートレイン簡易シミュレータ <span class="stage">第1段階：直線加速</span></h1>
+      <h1>EVパワートレイン簡易シミュレータ <span class="stage">第2段階：比較・自作部品・周回</span></h1>
       <nav id="presets" class="tabs" aria-label="プリセット"></nav>
       <nav id="modes" class="tabs modes" aria-label="画面">
         <button data-mode="easy">かんたん</button>
         <button data-mode="detail">詳細</button>
+        <button data-mode="lap" title="コースを周回したときのタイムと電池残量">周回</button>
       </nav>
       <button id="theme" class="theme-btn" title="画面の明るさ（自動は OS の設定に従う）"></button>
       <span class="badge hide-narrow" title="市販品はデータシート等の値（出典は各部品の説明と docs/部品データの出典.md）。名前が「仮：」の部品と、説明に「仮定」とある値は仮">部品データ：市販品＋一部仮の値</span>
     </header>
 
     <main id="easy" class="easy" hidden></main>
+
+    <main id="lap" class="lap" hidden></main>
 
     <main id="detail" class="layout" hidden>
       <aside id="form" class="panel" aria-label="入力"></aside>

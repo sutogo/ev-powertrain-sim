@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { checkConfig } from "./checks";
 import { battCurrentForPower, derive, simulate, topSpeed } from "./simulate";
+import { coursePath, cornerSpeed, simulateLaps, type Course } from "./lap";
 import type { SimConfig } from "./types";
 
 /** 損失・抵抗・電気的制限をすべて外した理想構成。各テストで必要な所だけ上書きする */
@@ -189,5 +190,72 @@ describe("電圧補正", () => {
     const maxRpm = Math.max(...r.samples.map((s) => s.motorSpeed_rpm));
     expect(maxRpm).toBeLessThanOrEqual(3000 + 1e-6); // 10 rpm/V × 300 V
     expect(maxRpm).toBeGreaterThan(2900);
+  });
+});
+
+describe("簡易ラップ", () => {
+  const straight = (len: number, laps = 1): Course => ({ id: "s", name: "s", laps, segments: [{ kind: "straight", length_m: len }] });
+  const oval = (laps: number): Course => ({
+    id: "o",
+    name: "o",
+    laps,
+    segments: [
+      { kind: "straight", length_m: 100 },
+      { kind: "corner", radius_m: 10, angle_deg: 180 },
+      { kind: "straight", length_m: 100 },
+      { kind: "corner", radius_m: 10, angle_deg: 180 },
+    ],
+  });
+
+  it("直線だけなら直線加速と同じタイムとエネルギー（一定加速度 0.4 m/s²、20 m → 10 s）", () => {
+    const r = simulateLaps(ideal(), straight(20), 0.05);
+    expect(r.lapTimes_s[0]).toBeCloseTo(10, 1);
+    expect(r.energy_Wh).toBeCloseTo((0.5 * 100 * 4 * 4) / 3600, 3); // 運動エネルギー
+  });
+
+  it("コーナーでは √(μgR) を超えず、手前で μg 以下の減速度でブレーキをかける", () => {
+    const cfg = ideal({ vehicle: { tireFriction: 0.5 } });
+    const course: Course = { id: "c", name: "c", laps: 1, segments: [{ kind: "straight", length_m: 200 }, { kind: "corner", radius_m: 10, angle_deg: 360 }] };
+    const r = simulateLaps(cfg, course, 0.1);
+    const vc = cornerSpeed(cfg, 10);
+    const inCorner = r.samples.filter((s) => s.seg === 1);
+    expect(Math.max(...inCorner.map((s) => s.v))).toBeLessThanOrEqual(vc + 1e-9);
+    expect(r.samples.some((s) => s.limit === "brake")).toBe(true);
+    for (let i = 1; i < r.samples.length; i++) {
+      const a = r.samples[i - 1];
+      const b = r.samples[i];
+      const dec = (a.v * a.v - b.v * b.v) / (2 * (b.s - a.s));
+      expect(dec).toBeLessThanOrEqual(0.5 * 9.81 + 1e-6);
+    }
+  });
+
+  it("周を重ねると残量が減り続け、2周目以降のラップタイムはそろう", () => {
+    const cfg = ideal({ vehicle: { tireFriction: 0.8 }, battery: { capacity_Ah: 1 } });
+    const r = simulateLaps(cfg, oval(3), 0.25);
+    expect(r.lapTimes_s).toHaveLength(3);
+    expect(r.lapTimes_s[2]).toBeCloseTo(r.lapTimes_s[1], 1);
+    expect(r.lapTimes_s[0]).toBeGreaterThan(r.lapTimes_s[1]); // 1周目は止まった状態から
+    for (let i = 1; i < r.samples.length; i++) expect(r.samples[i].soc).toBeLessThanOrEqual(r.samples[i - 1].soc + 1e-12);
+    expect(r.socEnd).toBeCloseTo(1 - r.energy_Wh / 100, 6); // 開放電圧 100 V・内部抵抗 0 なら Ah = Wh / 100
+  });
+
+  it("角を丸めた四角形のコースは閉じる", () => {
+    const c: Course = {
+      id: "r",
+      name: "r",
+      laps: 1,
+      segments: [
+        { kind: "straight", length_m: 120 },
+        { kind: "corner", radius_m: 12, angle_deg: 90 },
+        { kind: "straight", length_m: 60 },
+        { kind: "corner", radius_m: 20, angle_deg: 90 },
+        { kind: "straight", length_m: 120 },
+        { kind: "corner", radius_m: 12, angle_deg: 90 },
+        { kind: "straight", length_m: 60 },
+        { kind: "corner", radius_m: 20, angle_deg: 90 },
+      ],
+    };
+    const p = coursePath(c);
+    expect(Math.hypot(p[p.length - 1].x - p[0].x, p[p.length - 1].y - p[0].y)).toBeLessThan(1e-6);
   });
 });
