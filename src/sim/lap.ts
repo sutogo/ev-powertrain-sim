@@ -57,6 +57,10 @@ export interface LapResult {
   avgSpeed_kmh: number;
   maxSpeed_kmh: number;
   limitShare: Record<LapLimit, number>;
+  /** 実効値（RMS）の電流 [A]：熱の目安。モータ相電流はインバータの出力電流と同じ */
+  rms: { motor_A: number; battery_A: number };
+  /** 連続定格との比較（rating が無い部品は判定しない） */
+  thermal: { label: string; rms_A: number; rating_A: number | null; ok: boolean | null }[];
 }
 
 export function segmentLength(seg: Segment): number {
@@ -131,6 +135,9 @@ export function simulateLaps(cfg: SimConfig, course: Course, ds = 0.5): LapResul
   let peakI = 0;
   let depleted: number | null = null;
   let vMax = 0;
+  let im2 = 0; // ∫ I_motor² dt
+  let ib2 = 0; // ∫ I_batt² dt
+  const torquePerForce = d.tireRadius_m / (cfg.vehicle.gearRatio * cfg.vehicle.gearEfficiency);
   samples.push({ s: 0, lap: 1, t: 0, v: 0, battCurrent_A: 0, battPower_kW: 0, soc: 1, energy_Wh: 0, limit: "drive", seg: segAt[0] });
   for (let i = 0; i < n; i++) {
     const v0 = v[i];
@@ -147,6 +154,9 @@ export function simulateLaps(cfg: SimConfig, course: Course, ds = 0.5): LapResul
     // 電池から出たエネルギー（内部抵抗の損失込み＝開放電圧×電流）。残量（Ah）と同じ物差しにする
     wh += (voc * I * dt) / 3600;
     if (I > peakI) peakI = I;
+    const Im = F > 0 ? (F * torquePerForce) / d.kt : 0;
+    im2 += Im * Im * dt;
+    ib2 += I * I * dt;
     if (v1 > vMax) vMax = v1;
     const limit: LapLimit = v1 < vF[i + 1] - 1e-6 ? "brake" : vF[i + 1] >= vCap[i + 1] - 1e-6 && Number.isFinite(vCap[i + 1]) ? "corner" : "drive";
     share[limit] += dt;
@@ -167,7 +177,16 @@ export function simulateLaps(cfg: SimConfig, course: Course, ds = 0.5): LapResul
   const perLap = lapEnergy.length > 1 ? lapEnergy.slice(1).reduce((a, b) => a + b, 0) / (lapEnergy.length - 1) : lapEnergy[0] ?? 0;
   const capWh = capAh * voc;
   const total = t || 1;
+  const rmsM = Math.sqrt(im2 / total);
+  const rmsB = Math.sqrt(ib2 / total);
+  const th = (label: string, rms: number, rating: number | undefined) => ({ label, rms_A: rms, rating_A: rating ?? null, ok: rating == null ? null : rms <= rating });
   return {
+    rms: { motor_A: rmsM, battery_A: rmsB },
+    thermal: [
+      th("モータ（相電流）", rmsM, cfg.motor.continuousCurrent_A),
+      th("インバータ（出力電流）", rmsM, cfg.inverter.continuousCurrent_A),
+      th("電池（放電電流）", rmsB, cfg.battery.maxDischargeCurrent_A),
+    ],
     samples,
     lapLength_m: lapLen,
     lapTimes_s: lapTimes,

@@ -12,6 +12,7 @@
       "ratedVoltage_V": 48,
       "maxVoltage_V": 60,
       "peakCurrent_A": 231,
+      "continuousCurrent_A": 139,
       "efficiency": 0.86,
       "mass_kg": 11,
       "torqueCurve": [
@@ -28,7 +29,7 @@
         [4204, 2.42],
         [4389, 0.36]
       ],
-      "note": "トルク曲線はメーカーの48V試験データ（約47.4V、直流約176Aで頭打ち）。2388rpm未満は試験範囲外のため24.1Nm一定とみなす。効率は定格点の86%。ピーク電流は無負荷回転数（約4400rpm@48V）から推定したKt≈0.104Nm/Aで逆算した推定値。許容電圧60Vは仮定（48V版の上限が未記載）。",
+      "note": "トルク曲線はメーカーの48V試験データ（約47.4V、直流約176Aで頭打ち）。2388rpm未満は試験範囲外のため24.1Nm一定とみなす。効率は定格点の86%。ピーク電流は無負荷回転数（約4400rpm@48V）から推定したKt≈0.104Nm/Aで逆算した推定値。許容電圧60Vは仮定（48V版の上限が未記載）。 連続電流139Aは定格点14.5Nm÷推定Kt 0.104Nm/Aで出した推定値。",
       "source": "https://cdn.shopify.com/s/files/1/0694/1582/9749/files/GM-HPM5KW-48V-Test-Data.pdf"
     },
     {
@@ -58,9 +59,10 @@
       "ratedVoltage_V": 100,
       "maxVoltage_V": 100,
       "peakCurrent_A": 600,
+      "continuousCurrent_A": 157,
       "efficiency": 0.92,
       "mass_kg": 21.4,
-      "note": "データシート（2018）：最大トルク120Nm、ピーク600Arms、ピーク出力48kW@600A（100V）、Kt 0.22Nm/A。基底回転数は 48kW÷120Nm で算出（100V時）。48Vでは電圧補正で約半分になる。最高回転数はデータシート8000rpm、販売店の推奨6000rpmの低い方。",
+      "note": "データシート（2018）：最大トルク120Nm、ピーク600Arms、ピーク出力48kW@600A（100V）、Kt 0.22Nm/A。基底回転数は 48kW÷120Nm で算出（100V時）。48Vでは電圧補正で約半分になる。最高回転数はデータシート8000rpm、販売店の推奨6000rpmの低い方。 連続電流157Arms（データシート）。",
       "source": "https://www.e-kart.fr/images/stories/technique/motenergy/ME1507-Motor-Data-2018.pdf"
     },
     {
@@ -90,9 +92,10 @@
       "ratedVoltage_V": 630,
       "maxVoltage_V": 630,
       "peakCurrent_A": 360,
+      "continuousCurrent_A": 180,
       "efficiency": 0.96,
       "mass_kg": 13.5,
-      "note": "データシート v1.7：ピーク220Nm、ピーク124kW@5500rpm（630V時）、Kt 0.64Nm/Arms、ピーク360Arms、限界回転数6500rpm。基底回転数は 124kW÷220Nm で算出。効率は最高効率96%（定数モデルなので楽観的）。 無負荷Kv 15.53rpm/V（データシート）。",
+      "note": "データシート v1.7：ピーク220Nm、ピーク124kW@5500rpm（630V時）、Kt 0.64Nm/Arms、ピーク360Arms、限界回転数6500rpm。基底回転数は 124kW÷220Nm で算出。効率は最高効率96%（定数モデルなので楽観的）。 無負荷Kv 15.53rpm/V（データシート）。 連続電流180Arms（データシート、液冷）。",
       "source": "https://emrax.com/wp-content/uploads/2025/03/EMRAX-228_datasheet_v1.7.pdf"
     },
     {
@@ -107,9 +110,10 @@
       "ratedVoltage_V": 830,
       "maxVoltage_V": 830,
       "peakCurrent_A": 235,
+      "continuousCurrent_A": 120,
       "efficiency": 0.96,
       "mass_kg": 13.5,
-      "note": "データシート v1.7：ピーク220Nm、ピーク104kW@4500rpm（830V時）、Kt 0.98Nm/Arms、ピーク235Arms。基底回転数は 104kW÷220Nm で算出。学生フォーミュラの400V級パックでは基底回転数が半分程度になる。 無負荷Kv 10.14rpm/V（データシート）。",
+      "note": "データシート v1.7：ピーク220Nm、ピーク104kW@4500rpm（830V時）、Kt 0.98Nm/Arms、ピーク235Arms。基底回転数は 104kW÷220Nm で算出。学生フォーミュラの400V級パックでは基底回転数が半分程度になる。 無負荷Kv 10.14rpm/V（データシート）。 連続電流120Arms（データシート、液冷）。",
       "source": "https://emrax.com/wp-content/uploads/2025/03/EMRAX-228_datasheet_v1.7.pdf"
     },
     {
@@ -136,9 +140,10 @@
       "minInputVoltage_V": 0,
       "maxInputVoltage_V": 72,
       "maxCurrent_A": 500,
+      "continuousCurrent_A": 200,
       "efficiency": 0.95,
       "mass_kg": 2,
-      "note": "Golden MotorがHPM5000B（48V）に推奨。最大相電流500A、定格相電流200A、最大バス電流250A。最大電圧72Vは同じ48V系の表の記載。入力電圧の下限は未記載（0 = チェックしない）。効率95%と質量2kgは仮定。",
+      "note": "Golden MotorがHPM5000B（48V）に推奨。最大相電流500A、定格相電流200A、最大バス電流250A。最大電圧72Vは同じ48V系の表の記載。入力電圧の下限は未記載（0 = チェックしない）。効率95%と質量2kgは仮定。 連続（定格）相電流200A。ピーク500Aを出せる時間は未記載。",
       "source": "https://goldenmotor.bike/products/ezkontrol-48-volt-universal-bldc-controller"
     },
     {
@@ -181,9 +186,10 @@
       "minInputVoltage_V": 50,
       "maxInputVoltage_V": 480,
       "maxCurrent_A": 740,
+      "continuousCurrent_A": 300,
       "efficiency": 0.97,
       "mass_kg": 6.75,
-      "note": "メーカー一覧：ピーク740Arms、連続300Arms、公称400VDC、6.75kg。入力電圧範囲50〜480VDCは販売店の記載。効率は仮定。",
+      "note": "メーカー一覧：ピーク740Arms、連続300Arms、公称400VDC、6.75kg。入力電圧範囲50〜480VDCは販売店の記載。効率は仮定。 連続300Arms。ピーク740Armsを出せる時間は未確認。",
       "source": "https://www.cascadiamotion.com/inverters"
     },
     {
@@ -193,6 +199,7 @@
       "minInputVoltage_V": 160,
       "maxInputVoltage_V": 360,
       "maxCurrent_A": 300,
+      "continuousCurrent_A": 300,
       "efficiency": 0.97,
       "mass_kg": 8.62,
       "note": "販売店記載：連続300Arms、160〜360VDC、約8.62kg（販売終了品）。ピーク電流は未記載のため連続値を上限にした（控えめ）。効率は仮定。",
@@ -210,8 +217,10 @@
       "capacity_Ah": 105,
       "internalResistance_ohm": 0.016,
       "maxDischargeCurrent_A": 105,
+      "peakDischargeCurrent_A": 315,
+      "peakDuration_s": 10,
       "mass_kg": 38,
-      "note": "セル（データシート）：105Ah、3.2V公称、3.65V/2.5V、交流インピーダンス≦0.5mΩ、最大放電1C、1.98kg。パック値＝セル×16直列。内部抵抗は直流≒交流の2倍とみなした推定。最大放電は連続1C（パルス3Cの記載あり）。質量はセル合計×1.2（ケース・BMS・配線の見込み）。",
+      "note": "セル（データシート）：105Ah、3.2V公称、3.65V/2.5V、交流インピーダンス≦0.5mΩ、最大放電1C、1.98kg。パック値＝セル×16直列。内部抵抗は直流≒交流の2倍とみなした推定。最大放電は連続1C（パルス3Cの記載あり）。質量はセル合計×1.2（ケース・BMS・配線の見込み）。 パルス放電3C（315A）はデータシートの「1C/3C」の記載から。継続時間は確認できず10秒と仮定（要確認）。",
       "source": "https://files.batteryjunction.com/frontend/files/EVE/EVE-LF105-Datasheet.pdf"
     },
     {
@@ -224,8 +233,10 @@
       "capacity_Ah": 210,
       "internalResistance_ohm": 0.008,
       "maxDischargeCurrent_A": 210,
+      "peakDischargeCurrent_A": 630,
+      "peakDuration_s": 10,
       "mass_kg": 76,
-      "note": "16S1Pを2並列にした構成。前提は16S1Pと同じ。放電能力は倍になるが質量も倍。",
+      "note": "16S1Pを2並列にした構成。前提は16S1Pと同じ。放電能力は倍になるが質量も倍。 パルス放電は16S1Pの2倍（630A、10秒と仮定）。",
       "source": "https://files.batteryjunction.com/frontend/files/EVE/EVE-LF105-Datasheet.pdf"
     },
     {

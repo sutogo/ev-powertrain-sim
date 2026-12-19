@@ -44,7 +44,11 @@ export interface Derived {
   elecEfficiency: number;
 }
 
-export function derive(cfg: SimConfig): Derived {
+/**
+ * rating：電池の放電上限に、短時間のピーク（パルス）値を使うか連続値を使うか。
+ * モータ・インバータは常にピーク値で上限をかけ、連続で持つかは周回の実効値で別に確かめる。
+ */
+export function derive(cfg: SimConfig, rating: "peak" | "continuous" = "peak"): Derived {
   const { motor, inverter, battery, vehicle, profile } = cfg;
   const totalMass_kg =
     vehicle.chassisMass_kg + vehicle.driverMass_kg + motor.mass_kg + inverter.mass_kg + battery.mass_kg;
@@ -53,7 +57,7 @@ export function derive(cfg: SimConfig): Derived {
   const vMin = Math.max(battery.minVoltage_V, inverter.minInputVoltage_V);
   const voc = battery.openCircuitVoltage_V;
   const R = battery.internalResistance_ohm;
-  let iLim = battery.maxDischargeCurrent_A;
+  let iLim = rating === "peak" ? (battery.peakDischargeCurrent_A ?? battery.maxDischargeCurrent_A) : battery.maxDischargeCurrent_A;
   // (Voc - I R) I は I = Voc / 2R で最大になる（それ以上流しても電力は増えない）
   if (R > 0) iLim = Math.min(iLim, Math.max(0, (voc - vMin) / R), voc / (2 * R));
   const battLimit_W = Math.max(0, (voc - iLim * R) * iLim);
@@ -282,7 +286,11 @@ export function tractionCurve(cfg: SimConfig, vMax_ms: number, n = 200): DriveSt
 const ZERO_TO_TARGETS = [20, 40, 60, 80, 100];
 
 export function simulate(cfg: SimConfig): SimResult {
-  const d = derive(cfg);
+  const dPeak = derive(cfg);
+  const dCont = derive(cfg, "continuous");
+  // 電池のパルス放電は peakDuration_s 秒まで。過ぎたら連続値に戻す
+  const pulseEnd = cfg.battery.peakDischargeCurrent_A != null ? (cfg.battery.peakDuration_s ?? Infinity) : Infinity;
+  let d = dPeak;
   const { dt_s: dt, distance_m: D, maxTime_s } = cfg.settings;
 
   const samples: SimSample[] = [];
@@ -312,6 +320,7 @@ export function simulate(cfg: SimConfig): SimResult {
 
   const steps = Math.ceil(maxTime_s / dt);
   for (let i = 0; i <= steps; i++) {
+    d = t <= pulseEnd ? dPeak : dCont;
     const s = evaluate(cfg, d, v);
     let a = (s.driveForce_N - s.resistForce_N) / d.effectiveMass_kg;
     if (v <= 0 && a < 0) a = 0; // 停止中は静止摩擦で止まっている
@@ -367,7 +376,7 @@ export function simulate(cfg: SimConfig): SimResult {
     samples,
     timeToDistance_s,
     maxSpeedInRun_kmh: maxV * 3.6,
-    topSpeed_kmh: topSpeed(cfg, d) * 3.6,
+    topSpeed_kmh: topSpeed(cfg, dCont) * 3.6, // 長い直線の最高速は連続で出せる値で
     energy_Wh,
     peakBattCurrent_A: peakI,
     peakBattPower_kW: peakP,

@@ -107,6 +107,7 @@ export class LapView {
         <p class="small muted lap-parts"></p>
         <div class="big4"></div>
         <p class="hint lap-hint"></p>
+        <div class="lap-thermal"></div>
         <div class="controls lap-controls">
           <button class="primary lap-play">▶ 走らせる</button>
           <input class="lap-scrub" type="range" min="0" max="1000" value="0" aria-label="再生位置"/>
@@ -257,6 +258,7 @@ export class LapView {
 
     this.root.querySelector(".lap-parts")!.innerHTML = `今の構成：${esc(this.deps.partsLabel())}（部品は「かんたん」か「詳細」で替える）`;
     this.renderStats(r, cfg, course);
+    this.renderThermal(r);
     this.renderCharts(r);
     this.renderLapTable(r, cfg);
     this.drawMap(r, cfg);
@@ -291,6 +293,19 @@ export class LapView {
       h.className = "hint lap-hint";
       h.innerHTML = `<span class="ic" aria-hidden="true">i</span><span>終了時の残量は <b>${socPct.toFixed(0)}%</b>。この走り方なら約 ${Number.isFinite(r.lapsPossible) ? r.lapsPossible.toFixed(0) : "∞"} 周（${Number.isFinite(r.lapsPossible) ? ((r.lapsPossible * r.lapLength_m) / 1000).toFixed(1) : "∞"} km）で使い切る。<br><span class="muted">${tail}</span></span>`;
     }
+  }
+
+  /** 連続定格（熱）との比較。周回全体の実効値で見る */
+  private renderThermal(r: LapResult): void {
+    const rows = r.thermal
+      .map(
+        (x) =>
+          `<tr><th>${x.label}</th><td>${x.rms_A.toFixed(0)} A</td><td>${x.rating_A == null ? "データなし" : `${x.rating_A.toFixed(0)} A`}</td><td class="${x.ok == null ? "" : x.ok ? "ok-t" : "ng-t"}">${x.ok == null ? "判定できない" : x.ok ? "✓ 持つ" : "✕ 熱で持たない"}</td></tr>`,
+      )
+      .join("");
+    const bad = r.thermal.filter((x) => x.ok === false).map((x) => x.label.replace(/（.*）/, ""));
+    this.root.querySelector(".lap-thermal")!.innerHTML = `<table class="cmp"><thead><tr><th>連続定格（熱）</th><th>実効値</th><th>連続定格</th><th>判定</th></tr></thead><tbody>${rows}</tbody></table>
+      <p class="note">${bad.length ? `<b class="ng-t">${bad.join("・")}は、この走り方を続けると連続定格を超える（過熱して保護がかかるか、壊れる）。</b>減速比・出力の制限・部品を見直すこと。` : "実効値（RMS）は周回全体の平均的な発熱の目安。短い区間の山はピーク値の範囲で扱う。"}データなしの部品は、カタログの連続定格を部品データに足すと判定できる。</p>`;
   }
 
   private renderCharts(r: LapResult): void {

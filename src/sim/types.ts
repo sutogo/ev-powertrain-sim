@@ -26,6 +26,10 @@ export interface Motor {
   peakCurrent_A: number;
   /** 効率（第1段階は定数） */
   efficiency: number;
+  /** 任意：連続で流せる相電流 [Arms]（熱で決まる。周回で実効値と比べる） */
+  continuousCurrent_A?: number;
+  /** 任意：ピーク（最大トルク・ピーク電流）を出し続けられる時間 [s] */
+  peakDuration_s?: number;
   mass_kg: number;
   /**
    * 任意：カタログの最大トルク曲線 [[rpm, Nm], ...]（定格電圧での値、rpm昇順）。
@@ -45,6 +49,10 @@ export interface Inverter {
   maxInputVoltage_V: number;
   /** 出力電流上限（相電流）[Arms] */
   maxCurrent_A: number;
+  /** 任意：連続で流せる出力電流 [Arms]（maxCurrent_A はピーク） */
+  continuousCurrent_A?: number;
+  /** 任意：ピーク電流を出し続けられる時間 [s] */
+  peakDuration_s?: number;
   efficiency: number;
   mass_kg: number;
   note?: string;
@@ -66,6 +74,10 @@ export interface Battery {
   internalResistance_ohm: number;
   /** 最大放電電流 [A] */
   maxDischargeCurrent_A: number;
+  /** 任意：短時間なら流せる放電電流 [A]（パルス）。直線加速の最初の peakDuration_s 秒はこちらを上限にする */
+  peakDischargeCurrent_A?: number;
+  /** 任意：パルス放電を続けられる時間 [s]（省略時は加速の間ずっと） */
+  peakDuration_s?: number;
   mass_kg: number;
   note?: string;
   /** 値の出典（URL） */

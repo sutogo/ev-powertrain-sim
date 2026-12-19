@@ -119,7 +119,7 @@ export function checkConfig(cfg: SimConfig, result: SimResult): CheckItem[] {
   //    バッテリ側の制限を外したときに、モータ・インバータが要求する最大電流を求める
   const unconstrained: SimConfig = {
     ...cfg,
-    battery: { ...battery, maxDischargeCurrent_A: 1e9, minVoltage_V: 0 },
+    battery: { ...battery, maxDischargeCurrent_A: 1e9, peakDischargeCurrent_A: undefined, minVoltage_V: 0 },
     inverter: { ...inverter, minInputVoltage_V: 0 },
     profile: { ...profile, batteryPowerLimit_kW: null },
   };
@@ -132,13 +132,24 @@ export function checkConfig(cfg: SimConfig, result: SimResult): CheckItem[] {
     if (s.battPower_W > demandP) demandP = s.battPower_W;
   }
   const battShare = result.limitShare.batteryPower ?? 0;
-  if (demandI > battery.maxDischargeCurrent_A * 1.001) {
+  const iCont = battery.maxDischargeCurrent_A;
+  const iPeak = battery.peakDischargeCurrent_A ?? iCont;
+  const pulse = battery.peakDischargeCurrent_A != null;
+  if (demandI > iPeak * 1.001) {
     out.push({
       level: "warn",
       title: "要求電流がバッテリの放電能力を超える",
       link: "battery-inverter",
       short: "電池の電流が足りない",
-      detail: `モータ・インバータが求める最大 ${f0(demandI)} A ＞ バッテリ最大放電 ${f0(battery.maxDischargeCurrent_A)} A。出力は約 ${f1(d.maxBattPower_W / 1000)} kW（バッテリ側）で頭打ち${battShare > 0 ? `、走行時間の ${f0(battShare * 100)}% がこの制限` : ""}。`,
+      detail: `モータ・インバータが求める最大 ${f0(demandI)} A ＞ バッテリ最大放電 ${f0(iPeak)} A${pulse ? `（パルス。連続は ${f0(iCont)} A）` : "（連続）"}。出力は約 ${f1(d.maxBattPower_W / 1000)} kW（バッテリ側）で頭打ち${battShare > 0 ? `、走行時間の ${f0(battShare * 100)}% がこの制限` : ""}。`,
+    });
+  } else if (demandI > iCont * 1.001) {
+    out.push({
+      level: "info",
+      title: "短時間なら電池の電流は足りる（連続では足りない）",
+      link: "battery-inverter",
+      short: "電池の電流は短時間ならOK",
+      detail: `要求の最大 ${f0(demandI)} A は、パルス ${f0(iPeak)} A 以内だが連続 ${f0(iCont)} A を超える。${battery.peakDuration_s ? `${f0(battery.peakDuration_s)} 秒を超える加速` : "長い加速"}や周回では電流が足りない。周回画面で実効値を確かめること。`,
     });
   } else if (battShare > 0) {
     out.push({
@@ -154,12 +165,27 @@ export function checkConfig(cfg: SimConfig, result: SimResult): CheckItem[] {
       title: "バッテリの放電能力は足りている",
       link: "battery-inverter",
       short: "電池の電流OK",
-      detail: `要求の最大 ${f0(demandI)} A（${f1(demandP / 1000)} kW）≦ バッテリ最大放電 ${f0(battery.maxDischargeCurrent_A)} A。`,
+      detail: `要求の最大 ${f0(demandI)} A（${f1(demandP / 1000)} kW）≦ バッテリ最大放電 ${f0(iCont)} A（連続）。`,
     });
   }
 
+  // 5. ピークを出し続けられる時間（モータ・インバータ・電池のパルス）
+  const runT = result.timeToDistance_s ?? result.samples[result.samples.length - 1].t;
+  const short: string[] = [];
+  if (motor.peakDuration_s != null && runT > motor.peakDuration_s) short.push(`モータのピーク（${f0(motor.peakDuration_s)} 秒）`);
+  if (inverter.peakDuration_s != null && runT > inverter.peakDuration_s) short.push(`インバータのピーク（${f0(inverter.peakDuration_s)} 秒）`);
+  if (pulse && battery.peakDuration_s != null && runT > battery.peakDuration_s) short.push(`電池のパルス放電（${f0(battery.peakDuration_s)} 秒）`);
+  if (short.length)
+    out.push({
+      level: "warn",
+      title: "ピーク値を出せる時間より長く走っている",
+      link: "inverter-motor",
+      short: "ピークの時間切れ",
+      detail: `この加速は ${f1(runT)} 秒かかり、${short.join("・")}を超える。計算はモータ・インバータをピーク値のまま走らせているので、実際は後半で力が落ちる。`,
+    });
+
   // ---- 走らせた結果から分かる注意 ----
-  const top = topSpeed(cfg, d);
+  const top = topSpeed(cfg, derive(cfg, "continuous"));
   const atTop = evaluate(cfg, d, Math.max(top - 0.05, 0));
   if (atTop.limit === "overspeed") {
     out.push({

@@ -279,3 +279,28 @@ describe("荷重移動", () => {
     expect(r.samples[5].limit).toBe("grip");
   });
 });
+
+describe("ピーク値と連続値", () => {
+  it("電池のパルス放電は peakDuration_s まで、その後は連続値が上限", () => {
+    const cfg = ideal({
+      motor: { peakTorque_Nm: 1000, peakCurrent_A: 1e4 },
+      inverter: { maxCurrent_A: 1e6 },
+      battery: { maxDischargeCurrent_A: 5, peakDischargeCurrent_A: 10, peakDuration_s: 1 },
+      settings: { distance_m: 1000, dt_s: 0.01 },
+    });
+    const r = simulate(cfg);
+    const at = (t: number) => r.samples.find((s) => s.t >= t)!;
+    expect(at(0.5).battCurrent_A).toBeCloseTo(10, 6);
+    expect(at(2).battCurrent_A).toBeCloseTo(5, 6);
+  });
+
+  it("周回の実効電流を連続定格と比べる", () => {
+    const course: Course = { id: "o", name: "o", laps: 2, segments: [{ kind: "straight", length_m: 100 }, { kind: "corner", radius_m: 10, angle_deg: 180 }, { kind: "straight", length_m: 100 }, { kind: "corner", radius_m: 10, angle_deg: 180 }] };
+    const lo = simulateLaps(ideal({ vehicle: { tireFriction: 0.8 }, motor: { continuousCurrent_A: 1 } }), course, 0.5);
+    const hi = simulateLaps(ideal({ vehicle: { tireFriction: 0.8 }, motor: { continuousCurrent_A: 1e4 } }), course, 0.5);
+    expect(lo.rms.motor_A).toBeGreaterThan(1);
+    expect(lo.thermal[0].ok).toBe(false);
+    expect(hi.thermal[0].ok).toBe(true);
+    expect(hi.thermal[1].ok).toBeNull(); // インバータの連続定格が無い
+  });
+});
