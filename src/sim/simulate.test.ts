@@ -304,3 +304,19 @@ describe("ピーク値と連続値", () => {
     expect(hi.thermal[1].ok).toBeNull(); // インバータの連続定格が無い
   });
 });
+
+describe("荷重移動の上限", () => {
+  it("後輪の荷重は車全体の重さを超えず、グリップの加速度は μg で頭打ち", () => {
+    const mu = 1.6;
+    const cfg = ideal({
+      motor: { peakTorque_Nm: 5000, peakCurrent_A: 1e4 },
+      inverter: { maxCurrent_A: 1e6 },
+      vehicle: { tireFriction: mu, drivenAxleLoadFraction: 0.6, cgHeight_m: 0.28, wheelbase_m: 1.048 },
+      settings: { distance_m: 5 },
+    });
+    const r = simulate(cfg);
+    expect(r.samples[3].a).toBeCloseTo(mu * 9.81, 6);
+    const items = checkConfig(cfg, r);
+    expect(items.some((c) => c.title === "加速中に前輪が浮きかける")).toBe(true);
+  });
+});

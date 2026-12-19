@@ -162,8 +162,10 @@ export function gripLimit(cfg: SimConfig, d: Derived, resist: number): number {
   const L = vehicle.wheelbase_m;
   if (!h || !L || h <= 0 || L <= 0) return base;
   const c = (mu * (m / d.effectiveMass_kg) * h) / L;
-  if (c >= 0.95) return base / 0.05; // 前輪が浮くほどの値。現実的でないので上限だけ置く
-  return Math.max(base, (base - c * resist) / (1 - c));
+  // 後輪の荷重は車全体の重さ m·g を超えない（それ以上は前輪が浮く）。上限は μ·m·g
+  const full = mu * m * settings.gravity;
+  if (c >= 1) return full;
+  return Math.min(full, Math.max(base, (base - c * resist) / (1 - c)));
 }
 
 export function battCurrentForPower(voc: number, R: number, P: number): number {

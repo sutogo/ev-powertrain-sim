@@ -213,6 +213,22 @@ export function checkConfig(cfg: SimConfig, result: SimResult): CheckItem[] {
     });
   }
 
+  // 加速中に前輪の荷重がほぼ 0 になる（前輪が浮く）か
+  const h = cfg.vehicle.cgHeight_m;
+  const L = cfg.vehicle.wheelbase_m;
+  if (h && L && h > 0 && L > 0) {
+    const aMax = Math.max(...result.samples.map((s) => s.a));
+    const frontFrac = 1 - cfg.vehicle.drivenAxleLoadFraction - (aMax * h) / (cfg.settings.gravity * L);
+    if (frontFrac <= 0.05)
+      out.push({
+        level: "warn",
+        title: "加速中に前輪が浮きかける",
+        link: "drive",
+        short: "前輪が浮きかける",
+        detail: `最大加速度 ${f1(aMax)} m/s² で前輪の荷重が ${f0(Math.max(0, frontFrac) * 100)}% まで減る（重心高 ${h} m、ホイールベース ${L} m）。操舵が効かなくなるので、重心を下げる・前に寄せる、または出力を絞る。計算では後輪の荷重を車全体の重さで頭打ちにしている。`,
+      });
+  }
+
   const gripShare = result.limitShare.grip ?? 0;
   if (gripShare > 0) {
     out.push({
