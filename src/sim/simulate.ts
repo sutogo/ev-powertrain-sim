@@ -318,7 +318,8 @@ export function simulate(cfg: SimConfig): SimResult {
     limit: s.limit,
   });
 
-  const steps = Math.ceil(maxTime_s / dt);
+  // 刻み数の上限（入力ミスで画面が固まらないように）
+  const steps = Math.min(Math.ceil(maxTime_s / dt), 300000);
   for (let i = 0; i <= steps; i++) {
     d = t <= pulseEnd ? dPeak : dCont;
     const s = evaluate(cfg, d, v);

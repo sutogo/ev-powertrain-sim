@@ -1703,3 +1703,13 @@ button.danger {
 .g1-fitres {
   margin-top: 8px;
 }
+
+/* 反映していない入力の理由 */
+.field-err {
+  margin: 4px 0 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--critical);
+  background: var(--crit-soft);
+}

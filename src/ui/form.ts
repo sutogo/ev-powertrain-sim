@@ -54,7 +54,21 @@ type FieldDef<T> = {
   step?: number;
   nullable?: boolean;
   hint?: string;
+  /** 0 を許す（既定は 0 より大きい値だけ） */
+  zeroOk?: boolean;
+  /** 下限・上限（含む） */
+  min?: number;
+  max?: number;
 };
+
+/** 入力できる範囲。外れたら理由を返す */
+function rangeError(d: FieldDef<unknown>, n: number): string | null {
+  if (!Number.isFinite(n)) return "数値でない";
+  if (d.zeroOk ? n < 0 : n <= 0) return d.zeroOk ? "0 以上にする" : "0 より大きくする";
+  if (d.min != null && n < d.min) return `${d.min} 以上にする`;
+  if (d.max != null && n > d.max) return `${d.max} 以下にする`;
+  return null;
+}
 
 const MOTOR_FIELDS: FieldDef<Motor>[] = [
   { key: "peakTorque_Nm", label: "最大トルク", unit: "Nm", step: 1 },
@@ -64,41 +78,45 @@ const MOTOR_FIELDS: FieldDef<Motor>[] = [
   { key: "noLoadSpeedPerVolt_rpmPerV", label: "無負荷Kv", unit: "rpm/V", step: 0.1, nullable: true, hint: "あれば 最高回転数 = min(機械的上限, Kv×端子電圧)。空欄なら定格電圧比で下げる" },
   { key: "maxVoltage_V", label: "許容電圧", unit: "V", step: 1 },
   { key: "peakCurrent_A", label: "ピーク電流", unit: "Arms", step: 10, hint: "最大トルク時の相電流。トルク定数 Kt = 最大トルク / ピーク電流" },
-  { key: "efficiency", label: "効率", step: 0.01 },
+  { key: "efficiency", label: "効率", unit: "0〜1", step: 0.01, max: 1, hint: "0〜1 で入れる（例：0.92）。% ではない" },
   { key: "mass_kg", label: "質量", unit: "kg", step: 0.5 },
+  { key: "continuousCurrent_A", label: "連続電流", unit: "Arms", step: 10, nullable: true, hint: "熱で決まる連続定格。周回で実効値と比べる。空欄なら判定しない" },
 ];
 const INVERTER_FIELDS: FieldDef<Inverter>[] = [
-  { key: "minInputVoltage_V", label: "入力電圧 下限", unit: "V", step: 1 },
+  { key: "minInputVoltage_V", label: "入力電圧 下限", unit: "V", step: 1, zeroOk: true },
   { key: "maxInputVoltage_V", label: "入力電圧 上限", unit: "V", step: 1 },
-  { key: "maxCurrent_A", label: "出力電流上限", unit: "Arms", step: 10 },
-  { key: "efficiency", label: "効率", step: 0.01 },
+  { key: "maxCurrent_A", label: "出力電流上限", unit: "Arms", step: 10, hint: "ピーク値" },
+  { key: "continuousCurrent_A", label: "連続電流", unit: "Arms", step: 10, nullable: true, hint: "熱で決まる連続定格。空欄なら判定しない" },
+  { key: "efficiency", label: "効率", unit: "0〜1", step: 0.01, max: 1, hint: "0〜1 で入れる（例：0.95）。% ではない" },
   { key: "mass_kg", label: "質量", unit: "kg", step: 0.5 },
 ];
 const BATTERY_FIELDS: FieldDef<Battery>[] = [
   { key: "openCircuitVoltage_V", label: "開放電圧", unit: "V", step: 0.1, hint: "公称電圧×直列数を代表値とする。走行中は一定とみなす" },
   { key: "chargeVoltage_V", label: "満充電電圧", unit: "V", step: 0.1, nullable: true, hint: "インバータ・モータの電圧上限のチェックに使う。空欄なら開放電圧で判定" },
-  { key: "minVoltage_V", label: "放電終止電圧", unit: "V", step: 0.1 },
+  { key: "minVoltage_V", label: "放電終止電圧", unit: "V", step: 0.1, zeroOk: true },
   { key: "capacity_Ah", label: "容量", unit: "Ah", step: 1 },
-  { key: "internalResistance_ohm", label: "内部抵抗", unit: "Ω", step: 0.005 },
-  { key: "maxDischargeCurrent_A", label: "最大放電電流", unit: "A", step: 10 },
+  { key: "internalResistance_ohm", label: "内部抵抗", unit: "Ω", step: 0.005, zeroOk: true },
+  { key: "maxDischargeCurrent_A", label: "最大放電電流", unit: "A", step: 10, hint: "連続で流せる値" },
+  { key: "peakDischargeCurrent_A", label: "パルス放電電流", unit: "A", step: 10, nullable: true, hint: "短時間なら流せる値。空欄なら連続値だけ使う" },
+  { key: "peakDuration_s", label: "パルスの継続時間", unit: "s", step: 1, nullable: true, hint: "空欄なら加速の間ずっとパルス値を使う" },
   { key: "mass_kg", label: "質量", unit: "kg", step: 0.5 },
 ];
 const DRIVE_FIELDS: FieldDef<Vehicle>[] = [
-  { key: "gearRatio", label: "減速比 G", step: 0.05, hint: "モータ回転数 / 車輪回転数" },
-  { key: "gearEfficiency", label: "伝達効率", step: 0.01 },
-  { key: "tireDiameter_mm", label: "タイヤ外径", unit: "mm", step: 5 },
+  { key: "gearRatio", label: "減速比 G", step: 0.05, max: 50, hint: "モータ回転数 / 車輪回転数" },
+  { key: "gearEfficiency", label: "伝達効率", unit: "0〜1", step: 0.01, max: 1 },
+  { key: "tireDiameter_mm", label: "タイヤ外径", unit: "mm", step: 5, min: 50, max: 2000 },
 ];
 const BODY_FIELDS: FieldDef<Vehicle>[] = [
-  { key: "chassisMass_kg", label: "車体質量", unit: "kg", step: 1, hint: "モータ・インバータ・バッテリを除く" },
-  { key: "driverMass_kg", label: "ドライバ質量", unit: "kg", step: 1 },
-  { key: "rollingResistance", label: "転がり抵抗係数", step: 0.001 },
-  { key: "dragCoefficient", label: "空気抵抗係数 Cd", step: 0.05 },
-  { key: "frontalArea_m2", label: "前面投影面積", unit: "m²", step: 0.05 },
-  { key: "tireFriction", label: "摩擦係数 μ", step: 0.05 },
-  { key: "drivenAxleLoadFraction", label: "駆動輪荷重比", step: 0.01, hint: "静止時の後輪荷重の割合。下の「部品配置から求める」がオンなら、かんたん画面の配置から求めた値を使う" },
-  { key: "wheelbase_m", label: "ホイールベース", unit: "m", step: 0.01, nullable: true },
-  { key: "cgHeight_m", label: "重心高", unit: "m", step: 0.01, nullable: true, hint: "ホイールベースと両方あれば、加速中に後輪へ移る荷重をグリップに足す。空欄なら荷重移動なし" },
-  { key: "inertiaFactor", label: "等価質量係数", step: 0.01, hint: "回転部の慣性を質量に換算。1 で企画書の式と同じ" },
+  { key: "chassisMass_kg", label: "車体質量", unit: "kg", step: 1, zeroOk: true, hint: "モータ・インバータ・バッテリを除く" },
+  { key: "driverMass_kg", label: "ドライバ質量", unit: "kg", step: 1, zeroOk: true },
+  { key: "rollingResistance", label: "転がり抵抗係数", step: 0.001, zeroOk: true, max: 0.5 },
+  { key: "dragCoefficient", label: "空気抵抗係数 Cd", step: 0.05, zeroOk: true, max: 3 },
+  { key: "frontalArea_m2", label: "前面投影面積", unit: "m²", step: 0.05, zeroOk: true, max: 10 },
+  { key: "tireFriction", label: "摩擦係数 μ", step: 0.05, max: 3 },
+  { key: "drivenAxleLoadFraction", label: "駆動輪荷重比", unit: "0〜1", step: 0.01, max: 1, hint: "静止時の後輪荷重の割合。下の「部品配置から求める」がオンなら、かんたん画面の配置から求めた値を使う" },
+  { key: "wheelbase_m", label: "ホイールベース", unit: "m", step: 0.01, nullable: true, min: 0.3, max: 5 },
+  { key: "cgHeight_m", label: "重心高", unit: "m", step: 0.01, nullable: true, zeroOk: true, max: 2, hint: "ホイールベースと両方あれば、加速中に後輪へ移る荷重をグリップに足す。空欄なら荷重移動なし" },
+  { key: "inertiaFactor", label: "等価質量係数", step: 0.01, min: 1, max: 3, hint: "回転部の慣性を質量に換算。1 で企画書の式と同じ" },
 ];
 const PROFILE_FIELDS: FieldDef<OutputProfile>[] = [
   { key: "motorCurrentLimit_A", label: "モータ電流上限", unit: "Arms", step: 10, nullable: true },
@@ -107,9 +125,9 @@ const PROFILE_FIELDS: FieldDef<OutputProfile>[] = [
   { key: "speedLimit_kmh", label: "速度上限", unit: "km/h", step: 1, nullable: true },
 ];
 const SETTING_FIELDS: FieldDef<SimSettings>[] = [
-  { key: "distance_m", label: "加速距離", unit: "m", step: 5 },
-  { key: "dt_s", label: "時間刻み", unit: "s", step: 0.001 },
-  { key: "maxTime_s", label: "打ち切り時間", unit: "s", step: 5 },
+  { key: "distance_m", label: "加速距離", unit: "m", step: 5, max: 10000 },
+  { key: "dt_s", label: "時間刻み", unit: "s", step: 0.001, min: 0.001, max: 0.1 },
+  { key: "maxTime_s", label: "打ち切り時間", unit: "s", step: 5, max: 300 },
 ];
 
 function h<K extends keyof HTMLElementTagNameMap>(
@@ -125,6 +143,14 @@ function h<K extends keyof HTMLElementTagNameMap>(
 
 function numberFields<T>(obj: T, defs: FieldDef<T>[], onChange: () => void): HTMLElement {
   const grid = h("div", { class: "fields" });
+  // 反映していない欄の理由を、欄の下に文字で出す
+  const errs = new Map<string, string>();
+  const msg = h("p", { class: "field-err", role: "status" });
+  msg.hidden = true;
+  const showErrs = () => {
+    msg.hidden = errs.size === 0;
+    msg.textContent = errs.size ? `反映していない：${[...errs].map(([k, v]) => `${k}（${v}）`).join("、")}。直すまで前の値で計算している。` : "";
+  };
   for (const d of defs) {
     const id = `f-${Math.random().toString(36).slice(2, 9)}`;
     const value = (obj as Record<string, unknown>)[d.key] as number | null;
@@ -135,20 +161,31 @@ function numberFields<T>(obj: T, defs: FieldDef<T>[], onChange: () => void): HTM
       value: value == null ? "" : String(value),
     });
     if (d.nullable) input.placeholder = "制限なし";
+    input.min = String(d.min ?? 0);
+    if (d.max != null) input.max = String(d.max);
     input.addEventListener("input", () => {
       const s = input.value.trim();
       if (s === "" && d.nullable) {
         (obj as Record<string, unknown>)[d.key] = null;
         input.classList.remove("invalid");
+        errs.delete(d.label);
+        showErrs();
         onChange();
         return;
       }
       const n = Number(s);
-      if (s === "" || !Number.isFinite(n) || n < 0) {
+      const why = s === "" ? "空欄" : rangeError(d as FieldDef<unknown>, n);
+      if (why) {
         input.classList.add("invalid");
+        input.setAttribute("aria-invalid", "true");
+        errs.set(d.label, why);
+        showErrs();
         return;
       }
       input.classList.remove("invalid");
+      input.removeAttribute("aria-invalid");
+      errs.delete(d.label);
+      showErrs();
       (obj as Record<string, unknown>)[d.key] = n;
       onChange();
     });
@@ -156,7 +193,9 @@ function numberFields<T>(obj: T, defs: FieldDef<T>[], onChange: () => void): HTM
     if (d.hint) label.title = d.hint;
     grid.append(label, input, h("span", { class: "unit" }, d.unit ?? ""));
   }
-  return grid;
+  const wrap = h("div");
+  wrap.append(grid, msg);
+  return wrap;
 }
 
 function section(title: string, ...children: Node[]): HTMLElement {
