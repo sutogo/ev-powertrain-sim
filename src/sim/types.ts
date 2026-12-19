@@ -90,8 +90,12 @@ export interface Vehicle {
   frontalArea_m2: number;
   /** タイヤと路面の摩擦係数 μ */
   tireFriction: number;
-  /** 駆動輪にかかる荷重の割合（静的、荷重移動なし）。1 なら企画書の式 μmg と同じ */
+  /** 駆動輪にかかる荷重の割合（静止時）。1 なら企画書の式 μmg と同じ */
   drivenAxleLoadFraction: number;
+  /** 任意：重心高 [m]。ホイールベースと両方あれば、加速中に後輪へ荷重が移る分をグリップに足す（後輪駆動） */
+  cgHeight_m?: number | null;
+  /** 任意：ホイールベース [m] */
+  wheelbase_m?: number | null;
   /** 回転部を含めた等価質量係数。1 なら企画書の式と同じ */
   inertiaFactor: number;
 }

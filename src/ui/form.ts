@@ -13,6 +13,8 @@ export interface AppState {
   profile: OutputProfile;
   settings: SimSettings;
   sprocket: { drive: number; driven: number };
+  /** 上面図での部品の置き場所（中心、図の座標）と、駆動輪の荷重を配置から求めるか */
+  layout: { pos: Partial<Record<"battery" | "inverter" | "motor", { x: number; y: number }>>; autoAxleLoad: boolean };
 }
 
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
@@ -38,6 +40,7 @@ export function stateFromPreset(preset: Preset): AppState {
       gravity: 9.81,
     },
     sprocket: clone(preset.sprocket),
+    layout: { pos: {}, autoAxleLoad: true },
   };
 }
 
@@ -89,7 +92,9 @@ const BODY_FIELDS: FieldDef<Vehicle>[] = [
   { key: "dragCoefficient", label: "空気抵抗係数 Cd", step: 0.05 },
   { key: "frontalArea_m2", label: "前面投影面積", unit: "m²", step: 0.05 },
   { key: "tireFriction", label: "摩擦係数 μ", step: 0.05 },
-  { key: "drivenAxleLoadFraction", label: "駆動輪荷重比", step: 0.01, hint: "静的な値。1 で企画書の式 μmg と同じ" },
+  { key: "drivenAxleLoadFraction", label: "駆動輪荷重比", step: 0.01, hint: "静止時の後輪荷重の割合。下の「部品配置から求める」がオンなら、かんたん画面の配置から求めた値を使う" },
+  { key: "wheelbase_m", label: "ホイールベース", unit: "m", step: 0.01, nullable: true },
+  { key: "cgHeight_m", label: "重心高", unit: "m", step: 0.01, nullable: true, hint: "ホイールベースと両方あれば、加速中に後輪へ移る荷重をグリップに足す。空欄なら荷重移動なし" },
   { key: "inertiaFactor", label: "等価質量係数", step: 0.01, hint: "回転部の慣性を質量に換算。1 で企画書の式と同じ" },
 ];
 const PROFILE_FIELDS: FieldDef<OutputProfile>[] = [
@@ -304,12 +309,26 @@ export function renderForm(root: HTMLElement, state: AppState, onChange: () => v
   );
   root.append(section("駆動系・タイヤ", driveFields, sprocketRow));
 
+  // 駆動輪荷重比を部品配置から求めるか
+  function autoAxle(): HTMLElement {
+    const cb = h("input", { type: "checkbox", id: "auto-axle" });
+    cb.checked = state.layout.autoAxleLoad;
+    cb.addEventListener("change", () => {
+      state.layout.autoAxleLoad = cb.checked;
+      onChange();
+    });
+    const l = h("label", { class: "check", for: "auto-axle" });
+    l.append(cb, " 駆動輪荷重比を部品配置（かんたん画面の上面図）から求める");
+    return l;
+  }
+
   // ---- 車体 ----
   root.append(
     section(
       "車体",
       numberFields(state.vehicle, BODY_FIELDS, onChange),
       h("p", { class: "total" }, "総質量 ", h("strong", { id: "total-mass" }, "—"), " kg（部品込み）"),
+      autoAxle(),
     ),
   );
 

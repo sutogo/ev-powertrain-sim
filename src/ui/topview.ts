@@ -247,6 +247,20 @@ export interface Layout {
   dcSide: "left" | "right";
   /** 後車軸（フォーミュラはデフ）の y */
   axleY: number;
+  /** 前車軸の y（ホイールベースの縮尺に使う） */
+  frontAxleY: number;
+  /** 部品を動かせる範囲（部品の外形がこの中に収まる） */
+  bounds: Box;
+  /** モータ中心の y の上限（後車軸・デフより前に置く） */
+  motorMaxY: number;
+  /** 部品と重なってはいけない所（シート・コクピット） */
+  seat: Box;
+  /** ドライバの重心の位置 */
+  driverPt: Pt;
+  /** 車体（パワートレイン以外）の重心の位置 */
+  chassisCg: Pt;
+  /** 後輪のトレッド（左右の車輪中心の間隔）[px] */
+  trackPx: number;
   /** インバータ→モータの札を三相ケーブルの中点からずらす量 */
   acBadgeOffset: Pt;
   /** ギア比の札の位置 */
@@ -287,6 +301,13 @@ const KART: Layout = {
   battTermSide: "right",
   dcSide: "left",
   axleY: 330,
+  frontAxleY: 95,
+  bounds: { x: 14, y: 40, w: 312, h: 286 },
+  motorMaxY: 300,
+  seat: { x: 140, y: 196, w: 60, h: 106 },
+  driverPt: { x: 170, y: 248 },
+  chassisCg: { x: 170, y: 212 },
+  trackPx: 260,
   acBadgeOffset: { x: 18, y: 0 },
   gearLabel: (sp) => ({ x: sp.x - 30, y: 312 }),
   base: KART_BASE,
@@ -294,8 +315,9 @@ const KART: Layout = {
     let s = `<rect x="20" y="325.5" width="300" height="9" rx="2" fill="url(#g-steel)"/>`; // 後車軸 Ø40
     s += `<rect x="104" y="320" width="12" height="20" rx="2" fill="#2a2d31"/><rect x="224" y="320" width="12" height="20" rx="2" fill="#2a2d31"/>`; // ベアリング
     s += `<rect x="162" y="306" width="6" height="48" rx="1" fill="#8a9096"/><rect x="157" y="299" width="16" height="12" rx="2.5" fill="#c62828"/>`; // ブレーキ
-    s += `<rect x="${n(sp.x - 2)}" y="${n(sp.y - 7)}" width="4" height="${n(330 + 22 - (sp.y - 7))}" fill="#2b2b2b"/><line x1="${n(sp.x)}" y1="${n(sp.y - 7)}" x2="${n(sp.x)}" y2="352" stroke="#8b8f94" stroke-width="1.4" stroke-dasharray="1.6 1.4"/>`; // チェーン
-    s += `<rect x="${n(sp.x - 3)}" y="308" width="6" height="44" rx="1" fill="#4a4f55" stroke="#22262a" stroke-dasharray="1.4 1.1"/>`; // ドリブンスプロケット
+    const ax = Math.min(310, Math.max(30, sp.x)); // ドリブンスプロケットは車軸の上をモータに合わせて動く
+    s += chain(sp, { x: ax, y: 330 });
+    s += `<rect x="${n(ax - 3)}" y="308" width="6" height="44" rx="1" fill="#4a4f55" stroke="#22262a" stroke-dasharray="1.4 1.1"/>`; // ドリブンスプロケット
     return s;
   },
 };
@@ -332,18 +354,50 @@ const FORMULA: Layout = {
   battTermSide: "left",
   dcSide: "right",
   axleY: 355,
+  frontAxleY: 100,
+  bounds: { x: 40, y: 50, w: 260, h: 300 },
+  motorMaxY: 322,
+  seat: { x: 145, y: 128, w: 50, h: 92 },
+  driverPt: { x: 170, y: 185 },
+  chassisCg: { x: 170, y: 228 },
+  trackPx: 228,
   acBadgeOffset: { x: -34, y: 4 },
   gearLabel: (sp) => ({ x: sp.x + 30, y: 340 }),
   base: FORMULA_BASE,
   drive: (sp) => {
     let s = tube("M 86 355 L 154 355", 4) + tube("M 186 355 L 254 355", 4); // ドライブシャフト
     s += `<rect x="154" y="343" width="32" height="24" rx="5" fill="#6b7178" stroke="#3d4247"/>`; // デフ
-    s += `<rect x="186" y="352" width="${n(sp.x - 186)}" height="6" fill="url(#g-steel)"/>`;
-    s += `<rect x="${n(sp.x - 2)}" y="${n(sp.y - 6)}" width="4" height="${n(355 + 18 - (sp.y - 6))}" fill="#2b2b2b"/><line x1="${n(sp.x)}" y1="${n(sp.y - 6)}" x2="${n(sp.x)}" y2="373" stroke="#8b8f94" stroke-width="1.4" stroke-dasharray="1.6 1.4"/>`;
-    s += `<rect x="${n(sp.x - 3)}" y="337" width="6" height="36" rx="1" fill="#4a4f55" stroke="#22262a" stroke-dasharray="1.4 1.1"/>`;
+    s += `<rect x="186" y="352" width="10" height="6" fill="url(#g-steel)"/>`;
+    s += chain(sp, { x: 196, y: 355 });
+    s += `<rect x="193" y="337" width="6" height="36" rx="1" fill="#4a4f55" stroke="#22262a" stroke-dasharray="1.4 1.1"/>`; // デフのスプロケット
     return s;
   },
 };
+
+/** チェーン（上から見ると細い帯） */
+function chain(a: Pt, b: Pt): string {
+  return `<line x1="${n(a.x)}" y1="${n(a.y)}" x2="${n(b.x)}" y2="${n(b.y)}" stroke="#2b2b2b" stroke-width="4.5" stroke-linecap="round"/><line x1="${n(a.x)}" y1="${n(a.y)}" x2="${n(b.x)}" y2="${n(b.y)}" stroke="#8b8f94" stroke-width="1.4" stroke-dasharray="1.6 1.4"/>`;
+}
+
+/** 部品の外形（中心を pos に置く。pos が無ければ既定の場所） */
+export function partBox(kind: Kind, L: Layout, mass: number, cat: Category, pos?: Pt): Box {
+  const b = drawnBox(kind, L.zones[kind], mass, cat);
+  if (!pos) return b;
+  return { x: pos.x - b.w / 2, y: pos.y - b.h / 2, w: b.w, h: b.h };
+}
+
+/** 部品の中心を動かせる範囲に収める */
+export function clampCenter(kind: Kind, L: Layout, w: number, h: number, p: Pt): Pt {
+  const B = L.bounds;
+  let x = Math.min(B.x + B.w - w / 2, Math.max(B.x + w / 2, p.x));
+  let y = Math.min(B.y + B.h - h / 2, Math.max(B.y + h / 2, p.y));
+  if (kind === "motor") y = Math.min(y, L.motorMaxY);
+  x = Math.round(x * 2) / 2;
+  y = Math.round(y * 2) / 2;
+  return { x, y };
+}
+
+export const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 export function layoutFor(body: BodyStyle): Layout {
   return body === "formula" ? FORMULA : KART;

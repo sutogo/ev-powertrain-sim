@@ -299,6 +299,8 @@
         "frontalArea_m2": 0.6,
         "tireFriction": 0.9,
         "drivenAxleLoadFraction": 0.6,
+        "wheelbase_m": 1.048,
+        "cgHeight_m": 0.28,
         "inertiaFactor": 1
       },
       "sprocket": {
@@ -343,6 +345,8 @@
         "frontalArea_m2": 1.1,
         "tireFriction": 1.4,
         "drivenAxleLoadFraction": 0.55,
+        "wheelbase_m": 1.53,
+        "cgHeight_m": 0.3,
         "inertiaFactor": 1
       },
       "sprocket": {

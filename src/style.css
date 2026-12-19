@@ -1445,3 +1445,77 @@ button.danger {
 .lap-table tr.dead td {
   color: var(--critical);
 }
+
+/* ---- 部品配置と重心（第3段階） ---- */
+.scene svg {
+  touch-action: none;
+}
+.zone {
+  cursor: grab;
+}
+.easy.moving .zone {
+  cursor: grabbing;
+}
+.easy.moving .flow {
+  animation: none;
+}
+.cg circle {
+  fill: #fff;
+  stroke: #111;
+  stroke-width: 1.5;
+}
+.cg path {
+  fill: #111;
+}
+.cg text,
+.dim text {
+  font-size: 10px;
+  font-weight: 700;
+  fill: var(--ink);
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 3px;
+}
+.dim line {
+  stroke: var(--ink-2);
+  stroke-width: 1;
+}
+.layout-card {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+.lc-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.lc-k {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.layout-card input[type="number"] {
+  width: 64px;
+  padding: 2px 4px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  text-align: right;
+}
+.lc-warn {
+  margin: 0;
+  color: var(--critical);
+  font-size: 12px;
+}
+.lc-foot {
+  margin: 0;
+}
+.lc-foot .linkish {
+  font-size: 12px;
+  padding: 0 0 0 6px;
+}

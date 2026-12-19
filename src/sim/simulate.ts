@@ -144,6 +144,24 @@ function interp(pts: [number, number][], x: number): number {
 }
 
 /** 与えた電力を取り出すときのバッテリ電流 [A]：P = (Voc - I R) I を I について解く */
+/**
+ * 駆動輪（後輪）のグリップで出せる最大の駆動力 [N]。
+ * 重心高 h とホイールベース L があれば、加速度 a による荷重移動 m·a·h/L を後輪荷重に足す。
+ * a = (F − 走行抵抗) / m_eff なので、F = μ·(m·g·f + m·a·h/L) を F について解く。
+ */
+export function gripLimit(cfg: SimConfig, d: Derived, resist: number): number {
+  const { vehicle, settings } = cfg;
+  const mu = vehicle.tireFriction;
+  const m = d.totalMass_kg;
+  const base = mu * m * settings.gravity * vehicle.drivenAxleLoadFraction;
+  const h = vehicle.cgHeight_m;
+  const L = vehicle.wheelbase_m;
+  if (!h || !L || h <= 0 || L <= 0) return base;
+  const c = (mu * (m / d.effectiveMass_kg) * h) / L;
+  if (c >= 0.95) return base / 0.05; // 前輪が浮くほどの値。現実的でないので上限だけ置く
+  return Math.max(base, (base - c * resist) / (1 - c));
+}
+
 export function battCurrentForPower(voc: number, R: number, P: number): number {
   if (P <= 0) return 0;
   if (R <= 0) return P / voc;
@@ -153,7 +171,7 @@ export function battCurrentForPower(voc: number, R: number, P: number): number {
 
 /** 車速 v での状態を、端子電圧 vBatt を仮定して求める */
 function evaluateAt(cfg: SimConfig, d: Derived, v: number, vBatt: number): DriveState {
-  const { motor, inverter, battery, vehicle, profile, settings } = cfg;
+  const { motor, inverter, battery, vehicle, profile } = cfg;
   const G = vehicle.gearRatio;
   const r = d.tireRadius_m;
   const omega = (G * v) / r;
@@ -162,8 +180,8 @@ function evaluateAt(cfg: SimConfig, d: Derived, v: number, vBatt: number): Drive
   const fromForce = (F: number) => (F * r) / (G * vehicle.gearEfficiency);
 
   const curve = curveTorque(cfg, rpm, vBatt / motor.ratedVoltage_V);
-  const gripForce = vehicle.tireFriction * d.totalMass_kg * settings.gravity * vehicle.drivenAxleLoadFraction;
   const resist = resistForce(cfg, d, v);
+  const gripForce = gripLimit(cfg, d, resist);
 
   // 候補となる上限を並べ、最小のものを採る（同値なら先に並べたものを要因とする）
   const limits: [number, LimitReason][] = [[curve.torque, curve.region]];

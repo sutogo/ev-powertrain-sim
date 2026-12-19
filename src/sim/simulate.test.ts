@@ -259,3 +259,23 @@ describe("簡易ラップ", () => {
     expect(Math.hypot(p[p.length - 1].x - p[0].x, p[p.length - 1].y - p[0].y)).toBeLessThan(1e-6);
   });
 });
+
+describe("荷重移動", () => {
+  it("重心高 0 なら静的な μmgf と同じ", () => {
+    const a = simulate(ideal({ vehicle: { tireFriction: 0.3, drivenAxleLoadFraction: 0.6 } }));
+    const b = simulate(ideal({ vehicle: { tireFriction: 0.3, drivenAxleLoadFraction: 0.6, cgHeight_m: 0, wheelbase_m: 1 } }));
+    expect(b.timeToDistance_s).toBeCloseTo(a.timeToDistance_s!, 6);
+  });
+
+  it("グリップ限界の加速度は μgf / (1 − μh/L) になる", () => {
+    const mu = 0.3;
+    const f = 0.6;
+    const h = 0.3;
+    const L = 1;
+    const cfg = ideal({ motor: { peakTorque_Nm: 1000 }, inverter: { maxCurrent_A: 1e6 }, vehicle: { tireFriction: mu, drivenAxleLoadFraction: f, cgHeight_m: h, wheelbase_m: L }, settings: { distance_m: 5 } });
+    const r = simulate(cfg);
+    const a = (mu * 9.81 * f) / (1 - (mu * h) / L);
+    expect(r.samples[5].a).toBeCloseTo(a, 6);
+    expect(r.samples[5].limit).toBe("grip");
+  });
+});

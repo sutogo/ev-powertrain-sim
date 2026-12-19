@@ -8,6 +8,7 @@ import { ChartSet } from "./ui/charts";
 import type { CheckItem } from "./sim/checks";
 import { EasyView } from "./ui/easy";
 import { LapView } from "./ui/lap";
+import { cgInfo } from "./ui/layoutcalc";
 import { renderForm, stateFromPreset, type AppState } from "./ui/form";
 import { getThemePref, isDark, onThemeChange, setThemePref, type ThemePref } from "./ui/theme";
 import { applyThemeColors, GROUP_COLOR, GROUP_LABEL, GROUP_ORDER, LIMIT_GROUP, LIMIT_LABEL, type LimitGroup } from "./ui/labels";
@@ -74,7 +75,9 @@ function renderPresetTabs(): void {
 
 // ---------------- 計算 ----------------
 function configOf(s: AppState): SimConfig {
-  return { motor: s.motor, inverter: s.inverter, battery: s.battery, vehicle: s.vehicle, profile: s.profile, settings: s.settings };
+  // 駆動輪の荷重は、部品配置から求めた重心で決める（切り替え可能）
+  const vehicle = s.layout?.autoAxleLoad ? { ...s.vehicle, drivenAxleLoadFraction: cgInfo(s).rearFrac } : s.vehicle;
+  return { motor: s.motor, inverter: s.inverter, battery: s.battery, vehicle, profile: s.profile, settings: s.settings };
 }
 const config = () => configOf(state);
 

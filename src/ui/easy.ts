@@ -5,12 +5,13 @@ import type { CheckItem, CheckLevel, CheckLink } from "../sim/checks";
 import type { Battery, Inverter, LimitReason, Motor, SimResult } from "../sim/types";
 import type { AppState } from "./form";
 import { LIMIT_GROUP, type LimitGroup } from "./labels";
+import { cgInfo } from "./layoutcalc";
 import {
   DEFS_SVG,
   batterySvg,
   batteryTerminals,
   cablePath,
-  drawnBox,
+  clampCenter,
   inverterPorts,
   inverterSvg,
   layoutFor,
@@ -136,6 +137,16 @@ export class EasyView {
       <section class="easy-chassis" aria-label="車体">
         <h2>${esc(st.preset.name)} <span class="muted small">上から見た図</span></h2>
         <div class="scene"></div>
+        <div class="layout-card">
+          <div class="lc-row"><span class="lc-k">荷重配分</span><span class="lc-cg"></span></div>
+          <div class="lc-row">
+            <label>ホイールベース <input data-lc="wb" type="number" step="1" min="500" max="3000" value="${st.vehicle.wheelbase_m ? (st.vehicle.wheelbase_m * 1000).toFixed(0) : ""}"/> mm</label>
+            <label title="空欄なら加速中の荷重移動を入れない">重心高 <input data-lc="cgh" type="number" step="0.01" min="0" max="1" value="${st.vehicle.cgHeight_m ?? ""}"/> m</label>
+          </div>
+          <label class="lc-row small"><input data-lc="auto" type="checkbox" ${st.layout.autoAxleLoad ? "checked" : ""}/> 後輪（駆動輪）の荷重を部品配置から求める</label>
+          <p class="lc-warn" hidden></p>
+          <p class="muted small lc-foot">図の上の部品はドラッグで動かせる。重心高があれば、加速中に後輪へ移る荷重もグリップに入る。<button class="linkish" data-lc="reset">配置を元に戻す</button></p>
+        </div>
         <div class="links"></div>
         <div class="wire-detail" aria-live="polite"></div>
       </section>
@@ -167,11 +178,38 @@ export class EasyView {
     });
     // 図の中のクリック（部品＝一覧を切り替え、札＝理由を開く）
     this.root.querySelector(".scene")!.addEventListener("click", (e) => {
+      if (this.suppressClick) return;
       const el = e.target as Element;
       const badge = el.closest("[data-link]") as SVGElement | null;
       if (badge) return this.toggleLink(badge.dataset.link as CheckLink);
       const zone = el.closest(".zone") as SVGElement | null;
       if (zone) this.setTab(zone.dataset.kind as Kind);
+    });
+    this.attachMove();
+    this.root.querySelector<HTMLInputElement>('[data-lc="wb"]')!.addEventListener("input", (e) => {
+      const v = Number((e.target as HTMLInputElement).value);
+      if (v >= 500 && v <= 3000) {
+        this.state.vehicle.wheelbase_m = v / 1000;
+        this.renderScene();
+        this.deps.onChange();
+      }
+    });
+    this.root.querySelector<HTMLInputElement>('[data-lc="cgh"]')!.addEventListener("input", (e) => {
+      const raw = (e.target as HTMLInputElement).value.trim();
+      const v = Number(raw);
+      if (raw === "") this.state.vehicle.cgHeight_m = null;
+      else if (v >= 0 && v <= 1) this.state.vehicle.cgHeight_m = v;
+      else return;
+      this.deps.onChange();
+    });
+    this.root.querySelector<HTMLInputElement>('[data-lc="auto"]')!.addEventListener("change", (e) => {
+      this.state.layout.autoAxleLoad = (e.target as HTMLInputElement).checked;
+      this.deps.onChange();
+    });
+    this.root.querySelector('[data-lc="reset"]')!.addEventListener("click", () => {
+      this.state.layout.pos = {};
+      this.renderScene();
+      this.deps.onChange();
     });
     this.root.querySelectorAll<HTMLInputElement>("[data-knob]").forEach((inp) =>
       inp.addEventListener("input", () => {
@@ -196,6 +234,49 @@ export class EasyView {
     this.renderLinks();
     this.renderTray();
     this.renderKnobs();
+  }
+
+  /** 図の上の部品をドラッグで動かす */
+  private attachMove(): void {
+    const scene = this.root.querySelector<HTMLElement>(".scene")!;
+    scene.addEventListener("pointerdown", (e) => {
+      const zone = (e.target as Element).closest(".zone") as SVGGElement | null;
+      if (!zone || e.button !== 0) return;
+      const kind = zone.dataset.kind as Kind;
+      const svgEl = scene.querySelector("svg")!;
+      const k = 340 / svgEl.getBoundingClientRect().width; // 画面の px → 図の座標
+      const start = cgInfo(this.state).boxes[kind];
+      const c0 = { x: start.x + start.w / 2, y: start.y + start.h / 2 };
+      const sx = e.clientX;
+      const sy = e.clientY;
+      let moving = false;
+      const L = layoutFor(this.state.bodyStyle);
+      const move = (ev: PointerEvent) => {
+        if (!moving) {
+          if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return;
+          moving = true;
+          this.root.classList.add("moving");
+        }
+        ev.preventDefault();
+        const p = clampCenter(kind, L, start.w, start.h, { x: c0.x + (ev.clientX - sx) * k, y: c0.y + (ev.clientY - sy) * k });
+        this.state.layout.pos[kind] = p;
+        this.renderScene();
+        this.deps.onChange();
+      };
+      const end = () => {
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", end);
+        window.removeEventListener("pointercancel", end);
+        if (!moving) return;
+        this.root.classList.remove("moving");
+        this.suppressClick = true;
+        setTimeout(() => (this.suppressClick = false), 0);
+        this.renderScene();
+      };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", end);
+      window.addEventListener("pointercancel", end);
+    });
   }
 
   private toggleLink(l: CheckLink): void {
@@ -225,11 +306,13 @@ export class EasyView {
   private renderScene(): void {
     const st = this.state;
     const L = layoutFor(st.bodyStyle);
-    const bb = drawnBox("battery", L.zones.battery, st.battery.mass_kg, this.cat);
-    const ib = drawnBox("inverter", L.zones.inverter, st.inverter.mass_kg, this.cat);
-    const mb = drawnBox("motor", L.zones.motor, st.motor.mass_kg, this.cat);
-    const bt = batteryTerminals(bb, L.battTermSide);
-    const ip = inverterPorts(ib, L.dcSide);
+    const cg = cgInfo(st);
+    const { battery: bb, inverter: ib, motor: mb } = cg.boxes;
+    // 端子は相手のいる側に付ける
+    const battSide = ib.x + ib.w / 2 >= bb.x + bb.w / 2 ? "right" : "left";
+    const dcSide = battSide === "right" ? "left" : "right";
+    const bt = batteryTerminals(bb, battSide);
+    const ip = inverterPorts(ib, dcSide);
     const mp = motorPorts(mb);
 
     const part = (k: Kind, body: string) => `<g class="part${this.popKind === k ? " pop" : ""}" data-kind="${k}">${body}</g>`;
@@ -247,24 +330,48 @@ export class EasyView {
     const gear = `<g class="badge gear" data-link="drive" transform="translate(${gl.x.toFixed(1)} ${gl.y.toFixed(1)})" role="button" tabindex="0" aria-label="ギア比"><rect x="-24" y="-9" width="48" height="18" rx="9"/><text y="4">×${st.vehicle.gearRatio.toFixed(2)}</text></g>`;
 
     const zone = (k: Kind) => {
-      const z = L.zones[k];
+      const z = cg.boxes[k];
       const p = st[k] as AnyPart;
-      return `<g class="zone" data-kind="${k}"><rect x="${z.x - 4}" y="${z.y - 4}" width="${z.w + 8}" height="${z.h + 8}" rx="8"/><text x="${z.x + z.w / 2}" y="${z.y + z.h / 2 + 4}" text-anchor="middle">ここに載せる</text><title>${KIND_LABEL[k]}：${esc(p.name)}\n${specLine(k, p)}\nクリックで${KIND_LABEL[k]}の一覧を出す</title></g>`;
+      return `<g class="zone" data-kind="${k}"><rect x="${z.x - 4}" y="${z.y - 4}" width="${z.w + 8}" height="${z.h + 8}" rx="8"/><text x="${z.x + z.w / 2}" y="${z.y + z.h / 2 + 4}" text-anchor="middle">ここに載せる</text><title>${KIND_LABEL[k]}：${esc(p.name)}\n${specLine(k, p)}\nドラッグで動かす／クリックで${KIND_LABEL[k]}の一覧を出す</title></g>`;
     };
 
     this.root.querySelector(".scene")!.innerHTML = `<svg viewBox="0 0 340 460" role="img" aria-label="車体を上から見た図。${esc(st.battery.name)}、${esc(st.inverter.name)}、${esc(st.motor.name)} を載せている">
       ${L.base}
       ${L.drive(mp.sprocket)}
-      ${part("battery", batterySvg(st.battery, bb, L.battTermSide))}
-      ${part("inverter", inverterSvg(st.inverter, ib, L.dcSide))}
+      ${part("battery", batterySvg(st.battery, bb, battSide))}
+      ${part("inverter", inverterSvg(st.inverter, ib, dcSide))}
       ${part("motor", motorSvg(st.motor, mb))}
       ${dc}${ac}
       ${zone("battery")}${zone("inverter")}${zone("motor")}
       ${badge("battery-inverter", mid(bt.pos, ip.pos, 0, -16), sDC)}
       ${badge("inverter-motor", mid(ip.ac[2], mp.ac[2], L.acBadgeOffset.x, L.acBadgeOffset.y), sAC)}
       ${gear}
+      ${this.cgMarker(cg.pt)}
+      ${this.wheelbaseDim(L.frontAxleY, L.axleY)}
     </svg>`;
     this.popKind = null;
+    this.renderLayoutStats(cg);
+  }
+
+  private cgMarker(p: Pt): string {
+    return `<g class="cg" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})" aria-label="重心"><circle r="7"/><path d="M0 -7 A7 7 0 0 1 7 0 L0 0 Z M0 7 A7 7 0 0 1 -7 0 L0 0 Z"/><text x="10" y="4">重心</text></g>`;
+  }
+
+  private wheelbaseDim(y1: number, y2: number): string {
+    const wb = this.state.vehicle.wheelbase_m;
+    const m = (y1 + y2) / 2;
+    return `<g class="dim"><line x1="7" y1="${y1}" x2="7" y2="${y2}"/><line x1="3" y1="${y1}" x2="11" y2="${y1}"/><line x1="3" y1="${y2}" x2="11" y2="${y2}"/><text transform="translate(15 ${m}) rotate(-90)" text-anchor="middle">ホイールベース ${wb ? (wb * 1000).toFixed(0) + " mm" : "—"}</text></g>`;
+  }
+
+  private renderLayoutStats(cg: ReturnType<typeof cgInfo>): void {
+    const box = this.root.querySelector<HTMLElement>(".layout-card");
+    if (!box) return;
+    const rear = Math.round(cg.rearFrac * 100);
+    const left = Math.round(cg.leftFrac * 100);
+    box.querySelector(".lc-cg")!.innerHTML = `前 <b>${100 - rear}</b> : 後 <b>${rear}</b>　左 ${left} : 右 ${100 - left}　（重心は後車軸から ${cg.xFromRear_mm.toFixed(0)} mm、総質量 ${cg.mass_kg.toFixed(0)} kg）`;
+    const w = box.querySelector<HTMLElement>(".lc-warn")!;
+    w.hidden = cg.overlaps.length === 0;
+    w.textContent = cg.overlaps.length ? `! 部品が重なっている：${cg.overlaps.join("、")}` : "";
   }
 
   private renderLinks(): void {
@@ -394,7 +501,7 @@ export class EasyView {
   // ---------------- 結果 ----------------
   update(result: SimResult, checks: CheckItem[], cmp: { result: SimResult; label: string } | null = null): void {
     this.checks = checks;
-    if (!this.root.classList.contains("dragging")) this.renderScene();
+    if (!this.root.classList.contains("dragging") && !this.root.classList.contains("moving")) this.renderScene();
     this.renderLinks();
 
     const st = this.state;
