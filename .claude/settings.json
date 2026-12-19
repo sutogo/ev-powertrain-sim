@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(.env)",
+      "Read(.env.*)",
+      "Read(/EVパワートレイン簡易シミュレータ 企画書.md)",
+      "Bash(rm -rf *)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)"
+    ],
+    "ask": [
+      "Bash(git commit *)",
+      "Bash(git push *)",
+      "Bash(gh pr create *)",
+      "Bash(gh pr merge *)",
+      "Bash(npm install *)",
+      "Bash(npm i *)"
+    ],
+    "allow": [
+      "Bash(npm test *)",
+      "Bash(npm run build)",
+      "Bash(npm run test:e2e *)",
+      "Bash(npx tsc --noEmit)"
+    ]
+  }
+}
