@@ -1568,3 +1568,55 @@ button.danger {
 .wv.error b {
   background: var(--critical);
 }
+
+/* ---- 3D表示（第3段階） ---- */
+.chassis-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.chassis-head h2 {
+  margin: 0;
+}
+.view-tabs {
+  margin-left: auto;
+}
+.view-tabs button {
+  padding: 3px 9px;
+  font-size: 12px;
+}
+.scene3d {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--scene-1);
+}
+.scene3d canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  touch-action: none;
+}
+.s3-msg {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+}
+.s3-help {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 6px;
+  margin: 0;
+  pointer-events: none;
+  text-shadow: 0 0 3px var(--surface);
+}
+.easy.dragging .scene3d.target {
+  outline: 3px dashed var(--accent);
+  outline-offset: -3px;
+}

@@ -99,6 +99,9 @@ export class EasyView {
   private checks: CheckItem[] = [];
   private suppressClick = false;
   private popKind: Kind | null = null;
+  private show3d = false;
+  private v3: { update(st: AppState, dark: boolean): void; dispose(): void } | null = null;
+  private v3Loading = false;
   private lastResult: SimResult | null = null;
 
   constructor(
@@ -134,8 +137,15 @@ export class EasyView {
         <label class="small muted show-all"><input type="checkbox" ${this.showAll ? "checked" : ""}/> 他の車両向けの部品も出す</label>
       </section>
       <section class="easy-chassis" aria-label="車体">
-        <h2>${esc(st.preset.name)} <span class="muted small">上から見た図</span></h2>
-        <div class="scene"></div>
+        <div class="chassis-head">
+          <h2>${esc(st.preset.name)}</h2>
+          <div class="tabs view-tabs" role="tablist" aria-label="図の見方">
+            <button data-view="top" aria-pressed="${!this.show3d}">上から（編集）</button>
+            <button data-view="3d" aria-pressed="${this.show3d}">3D</button>
+          </div>
+        </div>
+        <div class="scene" ${this.show3d ? "hidden" : ""}></div>
+        <div class="scene3d" ${this.show3d ? "" : "hidden"}><p class="muted small s3-msg">3D を読み込み中…</p><p class="s3-help small muted">ドラッグで回す・ホイールで拡大・右ドラッグで移動。部品を動かすのは「上から」で。</p></div>
         <div class="layout-card">
           <div class="lc-row"><span class="lc-k">荷重配分</span><span class="lc-cg"></span></div>
           <div class="lc-row">
@@ -198,6 +208,16 @@ export class EasyView {
       if (zone) this.setTab(zone.dataset.kind as Kind);
     });
     this.attachMove();
+    this.root.querySelectorAll<HTMLButtonElement>("[data-view]").forEach((b) =>
+      b.addEventListener("click", () => {
+        this.show3d = b.dataset.view === "3d";
+        this.root.querySelectorAll("[data-view]").forEach((x) => x.setAttribute("aria-pressed", String((x as HTMLElement).dataset.view === (this.show3d ? "3d" : "top"))));
+        this.root.querySelector<HTMLElement>(".scene")!.hidden = this.show3d;
+        this.root.querySelector<HTMLElement>(".scene3d")!.hidden = !this.show3d;
+        if (this.show3d) void this.refresh3d();
+      }),
+    );
+    if (this.show3d) void this.refresh3d();
     this.root.querySelectorAll<HTMLSelectElement>("[data-wsize]").forEach((sel) =>
       sel.addEventListener("change", () => {
         const v = Number(sel.value);
@@ -259,6 +279,29 @@ export class EasyView {
     this.renderLinks();
     this.renderTray();
     this.renderKnobs();
+  }
+
+  /** 3D 表示を（必要なら読み込んでから）今の構成で描き直す */
+  private async refresh3d(): Promise<void> {
+    const box = this.root.querySelector<HTMLElement>(".scene3d");
+    if (!box || box.hidden) return;
+    if (!this.v3 || !box.querySelector("canvas")) {
+      if (this.v3Loading) return;
+      this.v3Loading = true;
+      try {
+        const mod = await import("./view3d");
+        this.v3?.dispose(); // 画面を作り直したときは前の 3D を止める
+        this.v3 = new mod.View3D(box);
+        box.querySelector(".s3-msg")?.remove();
+      } catch (e) {
+        const m = box.querySelector(".s3-msg");
+        if (m) m.textContent = `3D を表示できなかった：${(e as Error).message}`;
+        return;
+      } finally {
+        this.v3Loading = false;
+      }
+    }
+    this.v3.update(this.state, document.documentElement.dataset.theme === "dark" || (document.documentElement.dataset.theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches));
   }
 
   /** 図の上の部品をドラッグで動かす */
@@ -374,6 +417,7 @@ export class EasyView {
     </svg>`;
     this.popKind = null;
     this.renderLayoutStats(cg);
+    if (this.show3d) void this.refresh3d();
   }
 
   /** 配線の欄：長さ・ピーク電流から電圧降下と発熱、太さの判定 */
@@ -504,7 +548,7 @@ export class EasyView {
       if (e.button !== 0) return;
       const sx = e.clientX;
       const sy = e.clientY;
-      const target = this.root.querySelector<SVGGElement>(`.zone[data-kind="${kind}"]`)!;
+      const target = (this.show3d ? this.root.querySelector<HTMLElement>(".scene3d") : this.root.querySelector<SVGGElement>(`.zone[data-kind="${kind}"]`))!;
       let ghost: HTMLElement | null = null;
       let over = false;
       const GW = 132;
