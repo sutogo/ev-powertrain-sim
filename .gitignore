@@ -1,4 +1,6 @@
 node_modules/
 dist/
+test-results/
+playwright-report/
 # 企画書の原本（個人情報入り）は手元だけに置く。リポジトリには docs/企画書.md（伏せた版）を入れる
 /EVパワートレイン簡易シミュレータ 企画書.md
