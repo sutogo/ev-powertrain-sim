@@ -6,6 +6,7 @@ import { COURSES } from "../data/courses";
 import { coursePath, courseLength, cornerSpeed, segmentLength, simulateLaps, type Course, type LapResult, type LapSample, type Segment } from "../sim/lap";
 import type { SimConfig } from "../sim/types";
 import { line, makeChart, rethemeChart, thin, type Pt } from "./charts";
+import { esc } from "./html";
 import { INK, SERIES } from "./labels";
 import { isDark } from "./theme";
 
@@ -15,8 +16,6 @@ export interface LapDeps {
   partsLabel(): string;
 }
 
-const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const fmtTime = (s: number) => {
   if (!Number.isFinite(s)) return "—";
   const m = Math.floor(s / 60);
@@ -73,7 +72,7 @@ export class LapView {
   private get course(): Course {
     const c = this.cat;
     if (!this.courses[c]) {
-      this.courses[c] = clone(COURSES[c][0]);
+      this.courses[c] = structuredClone(COURSES[c][0]);
       this.presetId[c] = COURSES[c][0].id;
     }
     return this.courses[c]!;
@@ -135,7 +134,7 @@ export class LapView {
     this.root.querySelector<HTMLSelectElement>(".course-sel")!.addEventListener("change", (e) => {
       const id = (e.target as HTMLSelectElement).value;
       this.presetId[this.cat] = id;
-      this.courses[this.cat] = clone(COURSES[this.cat].find((c) => c.id === id)!);
+      this.courses[this.cat] = structuredClone(COURSES[this.cat].find((c) => c.id === id)!);
       this.root.querySelector<HTMLInputElement>(".laps")!.value = String(this.course.laps);
       this.renderTable();
       this.update();
@@ -156,7 +155,7 @@ export class LapView {
     );
     this.root.querySelector("[data-reset]")!.addEventListener("click", () => {
       const id = this.presetId[this.cat] ?? COURSES[this.cat][0].id;
-      this.courses[this.cat] = clone(COURSES[this.cat].find((c) => c.id === id)!);
+      this.courses[this.cat] = structuredClone(COURSES[this.cat].find((c) => c.id === id)!);
       this.root.querySelector<HTMLInputElement>(".laps")!.value = String(this.course.laps);
       this.renderTable();
       this.update();

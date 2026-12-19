@@ -195,7 +195,7 @@ export function compare(sim: SimResult, m: MeasuredData, distance_m: number): Co
   for (let d = step; d <= distance_m + 1e-9; d += step) splits.push([d, m.x ? timeAtDistance(m.t, m.x, d) : null, timeAtDistance(st, sx, d)]);
   // 実測のピーク電流は、指定距離に届くまで（届かなければ全体）で見る
   const tLim = measuredT ?? Infinity;
-  const pk = m.battCurrent ? Math.max(...m.battCurrent.filter((_, k) => m.t[k] <= tLim)) : null;
+  const pk = m.battCurrent ? m.battCurrent.reduce((mx, I, k) => (m.t[k] <= tLim ? Math.max(mx, I) : mx), -Infinity) : null;
   return {
     speedRmse_kmh: nv ? Math.sqrt(sv / nv) : null,
     currentRmse_A: ni ? Math.sqrt(si / ni) : null,

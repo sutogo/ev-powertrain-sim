@@ -176,6 +176,13 @@ describe("カタログデータ", () => {
     const items = checkConfig(cfg, simulate(cfg));
     expect(items.some((c) => c.level === "error" && c.title.includes("入力上限"))).toBe(true);
   });
+
+  it("計算点が上限の30万点でも判定できる", () => {
+    const cfg = ideal({ vehicle: { cgHeight_m: 0.3, wheelbase_m: 1 } });
+    const r = simulate(cfg);
+    const samples = Array.from({ length: 300001 }, () => r.samples[0]);
+    expect(checkConfig(cfg, { ...r, samples })).toEqual(checkConfig(cfg, r));
+  });
 });
 
 describe("電圧補正", () => {
@@ -187,7 +194,7 @@ describe("電圧補正", () => {
       settings: { distance_m: 2000, voltageCorrection: true },
     });
     const r = simulate(cfg);
-    const maxRpm = Math.max(...r.samples.map((s) => s.motorSpeed_rpm));
+    const maxRpm = r.samples.reduce((m, s) => Math.max(m, s.motorSpeed_rpm), 0);
     expect(maxRpm).toBeLessThanOrEqual(3000 + 1e-6); // 10 rpm/V × 300 V
     expect(maxRpm).toBeGreaterThan(2900);
   });

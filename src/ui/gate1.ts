@@ -2,6 +2,7 @@
 import { DEFAULT_CRITERIA, FIT_INFO, fitParams, judge, type Criteria, type FitKey } from "../sim/gate1";
 import { medianInterval, parseMeasuredCsv, trimToRun, type MeasuredData } from "../sim/measured";
 import type { SimConfig, SimResult } from "../sim/types";
+import { esc } from "./html";
 
 export interface Gate1Deps {
   getConfig(): SimConfig;
@@ -16,7 +17,6 @@ interface Run {
   use: boolean;
 }
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const KEY_CRIT = "ev-sim-gate1-criteria";
 
 export class Gate1View {

@@ -94,7 +94,7 @@ export const FIT_INFO: Record<FitKey, { label: string; lo: number; hi: number; h
 };
 
 export function applyFit(cfg: SimConfig, p: Partial<Record<FitKey, number>>): SimConfig {
-  const c: SimConfig = JSON.parse(JSON.stringify(cfg));
+  const c: SimConfig = structuredClone(cfg);
   if (p.tireFriction != null) c.vehicle.tireFriction = p.tireFriction;
   if (p.rollingResistance != null) c.vehicle.rollingResistance = p.rollingResistance;
   if (p.dragScale != null) c.vehicle.dragCoefficient *= p.dragScale;

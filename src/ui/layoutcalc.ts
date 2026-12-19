@@ -1,10 +1,8 @@
 // 部品配置から重心と荷重配分を求める（第3段階）。上面図の座標（px）をホイールベースで mm に直す。
 import type { Category } from "../data/catalog";
-import type { AppState } from "./form";
-import { batteryTerminals, inverterPorts, layoutFor, motorPorts, overlaps, partBox, type Box, type Kind, type Pt } from "./topview";
-
-const KINDS: Kind[] = ["battery", "inverter", "motor"];
-const LABEL: Record<Kind, string> = { battery: "バッテリ", inverter: "インバータ", motor: "モータ" };
+import { KIND_LABEL_JA } from "../data/custom";
+import type { AppState } from "./state";
+import { batteryTerminals, inverterPorts, KINDS, layoutFor, motorPorts, overlaps, partBox, type Box, type Kind, type Pt } from "./topview";
 
 export interface CgInfo {
   /** 重心の位置（図の座標） */
@@ -53,8 +51,8 @@ export function cgInfo(s: AppState): CgInfo {
   const xRearPx = L.axleY - pt.y;
   const ov: string[] = [];
   for (let i = 0; i < KINDS.length; i++) {
-    for (let j = i + 1; j < KINDS.length; j++) if (overlaps(boxes[KINDS[i]], boxes[KINDS[j]])) ov.push(`${LABEL[KINDS[i]]}と${LABEL[KINDS[j]]}`);
-    if (overlaps(boxes[KINDS[i]], L.seat)) ov.push(`${LABEL[KINDS[i]]}と${s.bodyStyle === "kart" ? "シート" : "コクピット"}`);
+    for (let j = i + 1; j < KINDS.length; j++) if (overlaps(boxes[KINDS[i]], boxes[KINDS[j]])) ov.push(`${KIND_LABEL_JA[KINDS[i]]}と${KIND_LABEL_JA[KINDS[j]]}`);
+    if (overlaps(boxes[KINDS[i]], L.seat)) ov.push(`${KIND_LABEL_JA[KINDS[i]]}と${s.bodyStyle === "kart" ? "シート" : "コクピット"}`);
   }
   return {
     pt,

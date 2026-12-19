@@ -217,7 +217,8 @@ export function checkConfig(cfg: SimConfig, result: SimResult): CheckItem[] {
   const h = cfg.vehicle.cgHeight_m;
   const L = cfg.vehicle.wheelbase_m;
   if (h && L && h > 0 && L > 0) {
-    const aMax = Math.max(...result.samples.map((s) => s.a));
+    // 点数が多い（最大30万点）ので、Math.max(...配列) だとスタックがあふれる
+    const aMax = result.samples.reduce((m, s) => Math.max(m, s.a), -Infinity);
     const frontFrac = 1 - cfg.vehicle.drivenAxleLoadFraction - (aMax * h) / (cfg.settings.gravity * L);
     if (frontFrac <= 0.05)
       out.push({

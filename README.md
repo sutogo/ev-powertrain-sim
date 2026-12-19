@@ -22,6 +22,7 @@
 npm install
 npm run dev      # http://localhost:5173 を開く
 npm test         # 計算部のテスト（解析解との比較）
+npm run test:e2e # 画面のテスト（Google Chrome が必要）
 npm run build    # dist/ に静的ファイル。そのまま静的ホスティングに置ける
 ```
 

@@ -4,6 +4,7 @@ import type { BodyStyle, Category } from "../data/catalog";
 import type { Battery, Inverter, Motor } from "../sim/types";
 
 export type Kind = "battery" | "inverter" | "motor";
+export const KINDS: Kind[] = ["battery", "inverter", "motor"];
 export interface Box {
   x: number;
   y: number;
