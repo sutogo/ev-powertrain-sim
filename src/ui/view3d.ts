@@ -2,7 +2,7 @@
 // 座標：X＝右、Y＝上、Z＝後ろ向き（後車軸が Z=0）。上面図の 1 px はホイールベースから決めた縮尺で m に直す。
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import type { AppState } from "./form";
+import type { AppState } from "./state";
 import { cgInfo, ports } from "./layoutcalc";
 import { layoutFor, type Box, type Pt } from "./topview";
 

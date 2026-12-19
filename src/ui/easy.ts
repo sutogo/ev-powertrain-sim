@@ -3,9 +3,11 @@
 import { catalog, type Category } from "../data/catalog";
 import type { CheckItem, CheckLevel, CheckLink } from "../sim/checks";
 import type { Battery, Inverter, LimitReason, Motor, SimResult } from "../sim/types";
-import type { AppState } from "./form";
+import { esc } from "./html";
 import { LIMIT_GROUP, type LimitGroup } from "./labels";
 import { cableLengths, cgInfo, ports } from "./layoutcalc";
+import type { AppState } from "./state";
+import { isDark } from "./theme";
 import { CABLE_SIZES_MM2, checkCable, nextFuse, SHORT_TIME_FACTOR } from "../sim/wiring";
 import {
   DEFS_SVG,
@@ -31,8 +33,6 @@ const LINK_LABEL: Record<CheckLink, string> = {
   battery: "電池",
 };
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
 const r0 = (x: number) => x.toFixed(0);
 const r1 = (x: number) => (Math.abs(x) < 10 ? x.toFixed(1) : x.toFixed(0));
 
@@ -277,7 +277,7 @@ export class EasyView {
     this.root.querySelectorAll<HTMLButtonElement>("[data-profile]").forEach((b) =>
       b.addEventListener("click", () => {
         const p = this.state.preset.profiles.find((x) => x.id === b.dataset.profile)!;
-        this.state.profile = clone(p);
+        this.state.profile = structuredClone(p);
         this.root.querySelectorAll("[data-profile]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
         this.deps.onChange();
       }),
@@ -310,7 +310,7 @@ export class EasyView {
         this.v3Loading = false;
       }
     }
-    this.v3.update(this.state, document.documentElement.dataset.theme === "dark" || (document.documentElement.dataset.theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches));
+    this.v3.update(this.state, isDark());
   }
 
   /** 図の上の部品をドラッグで動かす */
@@ -553,9 +553,9 @@ export class EasyView {
 
   private assign(kind: Kind, p: AnyPart): void {
     const st = this.state;
-    if (kind === "battery") st.battery = clone(p as Battery);
-    else if (kind === "inverter") st.inverter = clone(p as Inverter);
-    else st.motor = clone(p as Motor);
+    if (kind === "battery") st.battery = structuredClone(p as Battery);
+    else if (kind === "inverter") st.inverter = structuredClone(p as Inverter);
+    else st.motor = structuredClone(p as Motor);
     this.popKind = kind;
     this.renderScene();
     this.renderTray();

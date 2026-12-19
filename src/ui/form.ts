@@ -1,51 +1,8 @@
 // 左側の入力フォーム。状態（AppState）を直接書き換え、変更のたびに onChange を呼ぶ。
-import { CATEGORY_LABEL, catalog, type BodyStyle, type Category, type Preset } from "../data/catalog";
+import { CATEGORY_LABEL, catalog, type Category } from "../data/catalog";
 import type { Battery, Inverter, Motor, OutputProfile, SimSettings, Vehicle } from "../sim/types";
+import type { AppState } from "./state";
 import { addCustom, customCount, exportCustomJson, mergeCustom, parseCustomJson, removeCustom, type PartKind } from "../data/custom";
-
-export interface AppState {
-  preset: Preset;
-  bodyStyle: BodyStyle;
-  motor: Motor;
-  inverter: Inverter;
-  battery: Battery;
-  vehicle: Vehicle;
-  profile: OutputProfile;
-  settings: SimSettings;
-  sprocket: { drive: number; driven: number };
-  /** 上面図での部品の置き場所（中心、図の座標）と、駆動輪の荷重を配置から求めるか */
-  layout: { pos: Partial<Record<"battery" | "inverter" | "motor", { x: number; y: number }>>; autoAxleLoad: boolean };
-  /** 電線の太さ [mm²]（直流＝電池→インバータ、三相＝インバータ→モータ）と、直流側の抵抗を計算に入れるか */
-  wiring: { dc_mm2: number; ac_mm2: number; include: boolean; fuse_A?: number | null };
-}
-
-const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
-
-export function stateFromPreset(preset: Preset): AppState {
-  const motor = catalog.motors.find((m) => m.id === preset.motorId)!;
-  const inverter = catalog.inverters.find((m) => m.id === preset.inverterId)!;
-  const battery = catalog.batteries.find((m) => m.id === preset.batteryId)!;
-  return {
-    preset,
-    bodyStyle: preset.bodyStyle,
-    motor: clone(motor),
-    inverter: clone(inverter),
-    battery: clone(battery),
-    vehicle: clone(preset.vehicle),
-    profile: clone(preset.profiles[0]),
-    settings: {
-      distance_m: preset.distance_m,
-      dt_s: 0.01,
-      maxTime_s: 60,
-      voltageCorrection: true,
-      airDensity: 1.2,
-      gravity: 9.81,
-    },
-    sprocket: clone(preset.sprocket),
-    layout: { pos: {}, autoAxleLoad: true },
-    wiring: preset.bodyStyle === "formula" ? { dc_mm2: 35, ac_mm2: 25, include: true } : { dc_mm2: 25, ac_mm2: 25, include: true },
-  };
-}
 
 type FieldDef<T> = {
   key: keyof T & string;
@@ -261,7 +218,7 @@ export function renderForm(root: HTMLElement, state: AppState, onChange: () => v
     const save = h("button", {}, part.custom ? "上書き保存" : "この値を自作部品として保存");
     const msg = h("p", { class: "note custom-msg" });
     save.addEventListener("click", () => {
-      const p = clone(part) as unknown as Record<string, unknown>;
+      const p = structuredClone(part) as unknown as Record<string, unknown>;
       p.name = name.value.trim() || (part.custom ? part.name : `${part.name}（改）`);
       p.category = state.preset.bodyStyle;
       if (!part.custom) {
@@ -275,7 +232,7 @@ export function renderForm(root: HTMLElement, state: AppState, onChange: () => v
         msg.classList.add("err");
         return;
       }
-      (state as unknown as Record<string, unknown>)[kind] = clone(r.part);
+      (state as unknown as Record<string, unknown>)[kind] = structuredClone(r.part);
       rerender();
     });
     row.append(name, save);
@@ -285,7 +242,7 @@ export function renderForm(root: HTMLElement, state: AppState, onChange: () => v
         removeCustom(kind, part.id);
         const list = (kind === "motor" ? catalog.motors : kind === "inverter" ? catalog.inverters : catalog.batteries) as { id: string; category: Category }[];
         const fallback = list.find((p) => p.category === state.preset.bodyStyle) ?? list[0];
-        (state as unknown as Record<string, unknown>)[kind] = clone(fallback);
+        (state as unknown as Record<string, unknown>)[kind] = structuredClone(fallback);
         rerender();
       });
       row.append(del);
@@ -299,7 +256,7 @@ export function renderForm(root: HTMLElement, state: AppState, onChange: () => v
     section(
       "モータ",
       partSelect(catalog.motors, state.motor.id, (p) => {
-        state.motor = clone(p);
+        state.motor = structuredClone(p);
         rerender();
       }),
       note(state.motor, state.motor.torqueCurve ? "トルク曲線データを使用中（基底回転数・最高回転数の欄は使われない。最大トルクはトルク定数の計算にだけ使う）。" : undefined),
@@ -309,7 +266,7 @@ export function renderForm(root: HTMLElement, state: AppState, onChange: () => v
     section(
       "インバータ",
       partSelect(catalog.inverters, state.inverter.id, (p) => {
-        state.inverter = clone(p);
+        state.inverter = structuredClone(p);
         rerender();
       }),
       note(state.inverter),
@@ -319,7 +276,7 @@ export function renderForm(root: HTMLElement, state: AppState, onChange: () => v
     section(
       "バッテリ",
       partSelect(catalog.batteries, state.battery.id, (p) => {
-        state.battery = clone(p);
+        state.battery = structuredClone(p);
         rerender();
       }),
       note(state.battery),
@@ -382,7 +339,7 @@ export function renderForm(root: HTMLElement, state: AppState, onChange: () => v
     profSel.append(o);
   }
   profSel.addEventListener("change", () => {
-    state.profile = clone(state.preset.profiles.find((p) => p.id === profSel.value)!);
+    state.profile = structuredClone(state.preset.profiles.find((p) => p.id === profSel.value)!);
     rerender();
   });
   root.append(

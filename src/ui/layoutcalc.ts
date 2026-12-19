@@ -1,6 +1,6 @@
 // 部品配置から重心と荷重配分を求める（第3段階）。上面図の座標（px）をホイールベースで mm に直す。
 import type { Category } from "../data/catalog";
-import type { AppState } from "./form";
+import type { AppState } from "./state";
 import { batteryTerminals, inverterPorts, layoutFor, motorPorts, overlaps, partBox, type Box, type Kind, type Pt } from "./topview";
 
 const KINDS: Kind[] = ["battery", "inverter", "motor"];
