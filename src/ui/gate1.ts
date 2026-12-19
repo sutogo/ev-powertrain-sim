@@ -108,7 +108,7 @@ export class Gate1View {
   private renderRuns(loadErrors: string[]): void {
     const box = this.root.querySelector<HTMLElement>(".g1-runs")!;
     if (!this.runs.length) {
-      box.innerHTML = `<p class="muted">まだ実測が無い。カートで測った CSV を読み込むと、ここに並ぶ。${loadErrors.map((e) => `<br><span class="err">${esc(e)}</span>`).join("")}</p>`;
+      box.innerHTML = `<p class="muted">まだ実測が無い。実車が完成したら、測った CSV を読み込むとここに並ぶ（それまでの計算はカタログ値と仮定に基づく見込み）。${loadErrors.map((e) => `<br><span class="err">${esc(e)}</span>`).join("")}</p>`;
       return;
     }
     const D = this.deps.getConfig().settings.distance_m;
