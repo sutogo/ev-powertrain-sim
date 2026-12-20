@@ -39,7 +39,7 @@ test("かんたん：部品をクリックでもドラッグでも載せ替え�
   await expect(partCard(page, "HPEVS AC-20")).toContainText("載せている");
 
   const zone = (await page.locator('.zone[data-kind="motor"]').boundingBox())!;
-  await drag(page, '.pcard:has-text("Golden Motor")', { x: zone.x + zone.width / 2, y: zone.y + zone.height / 2 });
+  await drag(page, '.pcard:has-text("HPM5000B")', { x: zone.x + zone.width / 2, y: zone.y + zone.height / 2 });
   await expect(mass).toContainText("総質量191kg");
   await expect(page.locator(".ghost-part")).toHaveCount(0);
 });

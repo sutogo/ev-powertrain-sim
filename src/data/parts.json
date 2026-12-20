@@ -33,6 +33,36 @@
       "source": "https://cdn.shopify.com/s/files/1/0694/1582/9749/files/GM-HPM5KW-48V-Test-Data.pdf"
     },
     {
+      "id": "golden-hpm3000-48v",
+      "category": "kart",
+      "name": "Golden Motor HPM3000（48V・空冷BLDC）",
+      "type": "BLDC",
+      "peakTorque_Nm": 20.8,
+      "baseSpeed_rpm": 1508,
+      "maxSpeed_rpm": 4489,
+      "ratedVoltage_V": 48,
+      "maxVoltage_V": 60,
+      "peakCurrent_A": 200,
+      "efficiency": 0.86,
+      "mass_kg": 7.3,
+      "torqueCurve": [
+        [1508, 20.8],
+        [2167, 16.8],
+        [2632, 14.0],
+        [3170, 12.2],
+        [3578, 10.9],
+        [3914, 10.0],
+        [4017, 8.9],
+        [4119, 7.3],
+        [4200, 5.9],
+        [4308, 4.0],
+        [4396, 2.5],
+        [4489, 0.7]
+      ],
+      "note": "トルク曲線はメーカーの48V試験データ（25点から12点、直流約95Aで頭打ち）。1508rpm未満は試験範囲外のため20.8Nm一定と仮定（販売ページの最大トルクは25Nm）。質量は販売ページの空冷の値。効率0.86、ピーク電流200A、許容電圧60Vは仮定（試験データの効率は、負荷の大きい範囲で74〜92%）。連続電流は未確認（判定しない）。",
+      "source": "https://cdn.shopify.com/s/files/1/0694/1582/9749/files/GM-HPM3KW-48V-Test-Data.pdf"
+    },
+    {
       "id": "hpevs-ac20-48v",
       "category": "kart",
       "name": "HPEVS AC-20（48V・誘導モータ）",
@@ -147,6 +177,20 @@
       "source": "https://goldenmotor.bike/products/ezkontrol-48-volt-universal-bldc-controller"
     },
     {
+      "id": "kelly-kbs48181e-110",
+      "category": "kart",
+      "name": "Kelly KBS48181E-110（48V/200A）",
+      "minInputVoltage_V": 18,
+      "maxInputVoltage_V": 60,
+      "maxCurrent_A": 200,
+      "continuousCurrent_A": 110,
+      "peakDuration_s": 10,
+      "efficiency": 0.95,
+      "mass_kg": 1.3,
+      "note": "販売ページ：動作電圧18〜60V、連続出力電流110A、最大出力電流200A（10秒間）、1.3kg。出力電流が相電流かどうかは記載が無く、相電流とみなした（仮定）。効率は仮定。",
+      "source": "https://kobeev.ocnk.net/product/104"
+    },
+    {
       "id": "curtis-1236se-5621",
       "category": "kart",
       "name": "Curtis 1236SE-5621（AC-20キット付属）",
@@ -238,6 +282,22 @@
       "mass_kg": 76,
       "note": "16S1Pを2並列にした構成。前提は16S1Pと同じ。放電能力は倍になるが質量も倍。 パルス放電は16S1Pの2倍（630A、10秒と仮定）。",
       "source": "https://files.batteryjunction.com/frontend/files/EVE/EVE-LF105-Datasheet.pdf"
+    },
+    {
+      "id": "litime-48v-30ah",
+      "category": "kart",
+      "name": "LiTime 48V 30Ah（LiFePO4・51.2V）",
+      "openCircuitVoltage_V": 51.2,
+      "chargeVoltage_V": 57.6,
+      "minVoltage_V": 40,
+      "capacity_Ah": 30,
+      "internalResistance_ohm": 0.04,
+      "maxDischargeCurrent_A": 80,
+      "peakDischargeCurrent_A": 300,
+      "peakDuration_s": 1,
+      "mass_kg": 13.1,
+      "note": "販売ページの諸元：51.2V、充電57.6V±0.8V、連続80A、最大300A（1秒）、BMS 100A、内部抵抗40mΩ以下、13.1kg。内部抵抗は上限の40mΩを入れた。終止電圧40Vは仮定（2.5V×16）。最大継続出力は電動カート用で3000W（蓄電用は4096W）。この上限は部品データでは表せないので、出力設定のバッテリ出力上限を3kWにして使う。",
+      "source": "https://jp.litime.com/products/48v30ah-bluetooth"
     },
     {
       "id": "kart-pb-48v-50ah",
