@@ -19,10 +19,25 @@ interface Run {
 
 const KEY_CRIT = "ev-sim-gate1-criteria";
 
+/** 保存した合格基準を読む。壊れている値や項目は初期値にする */
+function loadCriteria(): Criteria {
+  const c = { ...DEFAULT_CRITERIA };
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(KEY_CRIT) ?? "{}");
+    for (const k of Object.keys(c) as (keyof Criteria)[]) {
+      const v = (saved as Partial<Record<keyof Criteria, unknown>> | null)?.[k];
+      if (typeof v === "number" && v > 0) c[k] = v;
+    }
+  } catch {
+    /* JSON として読めなければ初期値のまま */
+  }
+  return c;
+}
+
 export class Gate1View {
   private runs: Run[] = [];
   private shown = 0;
-  private criteria: Criteria = { ...DEFAULT_CRITERIA, ...JSON.parse(localStorage.getItem(KEY_CRIT) ?? "{}") };
+  private criteria = loadCriteria();
   private fitKeys = new Set<FitKey>(["tireFriction", "rollingResistance", "effScale"]);
   private fitResult: { params: Record<FitKey, number>; before: number; after: number; keys: FitKey[] } | null = null;
   private fitting = false;

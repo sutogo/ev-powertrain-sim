@@ -410,7 +410,7 @@ export class EasyView {
     big3.classList.toggle("broken", broken);
     big3.innerHTML = [
       big(`${D} m タイム`, result.timeToDistance_s == null ? "届かず" : result.timeToDistance_s.toFixed(2), result.timeToDistance_s == null ? "" : "秒", delta(result.timeToDistance_s, cmp?.result.timeToDistance_s, 2, "秒", true)),
-      big("最高速（長い直線）", result.topSpeed_kmh.toFixed(0), "km/h", delta(result.topSpeed_kmh, cmp?.result.topSpeed_kmh, 0, "km/h", false), `${D} m 地点では ${result.maxSpeedInRun_kmh.toFixed(0)} km/h`),
+      big("最高速（長い直線）", result.topSpeed_kmh.toFixed(0), "km/h", delta(result.topSpeed_kmh, cmp?.result.topSpeed_kmh, 0, "km/h", false), `${result.timeToDistance_s == null ? "走行中の最高は" : `${D} m 地点では`} ${result.maxSpeedInRun_kmh.toFixed(0)} km/h`),
       big("総質量", result.totalMass_kg.toFixed(0), "kg", delta(result.totalMass_kg, cmp?.result.totalMass_kg, 0, "kg", true)),
     ].join("");
 
