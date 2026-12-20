@@ -173,3 +173,24 @@ test("周回：周回数とコースを替えると結果が変わる", async ({
   await expect(big4).not.toHaveText(before);
   await expect(page.locator(".course-map svg")).toBeVisible();
 });
+
+test("スマホ幅：どの画面も横にはみ出さず、再生の操作が見切れない", async ({ page }) => {
+  // 幅を取るものを全部出しておく：長い名前の切り替え、比較表、実測の一覧
+  await page.getByRole("button", { name: "学生フォーミュラEV" }).click();
+  await page.getByRole("button", { name: "この構成を比較用に残す" }).click();
+  await mode(page, "詳細");
+  await page.locator(".g1-file").setInputFiles("samples/measured_example.csv");
+  await expect(page.locator(".g1-verdict")).toBeVisible();
+  // 広い画面から狭める（グラフが元の幅のまま残らないことも見る）
+  for (const [name, rate] of [["かんたん", "#rate"], ["詳細", "#rate"], ["周回", ".lap-rate"]] as const) {
+    await page.setViewportSize({ width: 1280, height: 812 });
+    await mode(page, name);
+    await expect(page.locator(rate)).toBeVisible();
+    for (const width of [375, 320]) {
+      await page.setViewportSize({ width, height: 812 });
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${name} ${width}px のはみ出し`).toBe(0);
+      await page.locator(rate).scrollIntoViewIfNeeded();
+      await expect(page.locator(rate)).toBeInViewport({ ratio: 1 });
+    }
+  }
+});
