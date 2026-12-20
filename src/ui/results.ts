@@ -17,7 +17,7 @@ export function renderCards(r: SimResult, cfg: SimConfig): void {
   const capWh = cfg.battery.capacity_Ah * cfg.battery.openCircuitVoltage_V;
   $("results").innerHTML = [
     card(`${D} m タイム`, r.timeToDistance_s == null ? "届かず" : r.timeToDistance_s.toFixed(2), r.timeToDistance_s == null ? "" : "s", zeroText, true),
-    card(`${D} m 地点の車速`, fmt(r.maxSpeedInRun_kmh, 1), "km/h"),
+    card(r.timeToDistance_s == null ? "走行中の最高速" : `${D} m 地点の車速`, fmt(r.maxSpeedInRun_kmh, 1), "km/h"),
     card("最高速（長い直線）", fmt(r.topSpeed_kmh, 1), "km/h", "駆動力と走行抵抗の釣り合い"),
     card("消費電力量", fmt(r.energy_Wh, 1), "Wh", `容量の ${((r.energy_Wh / capWh) * 100).toFixed(2)}%`),
     card("ピーク バッテリ電流", fmt(r.peakBattCurrent_A, 0), "A", `ピーク出力 ${r.peakBattPower_kW.toFixed(1)} kW`),

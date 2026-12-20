@@ -108,6 +108,27 @@ test("詳細：計算点が上限の30万点でも、結果と整合チェック
   await expect(page.locator("#results")).toContainText("10000 m タイム届かず");
   // 整合チェックは結果カードのあとに描かれる。この走行の電力量（50 m では 8.9 Wh）で、描き直されたことを見る
   await expect(page.locator("#checks")).toContainText("この走行で 222.4 Wh");
+  // 届かなかったときは「10000 m 地点の車速」と言わない
+  await expect(page.locator("#results")).toContainText("走行中の最高速");
+  await expect(page.locator("#results")).not.toContainText("地点の車速");
+  await mode(page, "かんたん");
+  await expect(page.locator(".big3")).toContainText("走行中の最高は");
+  await expect(page.locator(".big3")).not.toContainText("地点では");
+});
+
+test("詳細：保存された合格基準が壊れていても画面が開き、読める値だけ使う", async ({ page }) => {
+  const saved = (text: string) => page.evaluate((t) => localStorage.setItem("ev-sim-gate1-criteria", t), text);
+  const time = page.locator('[data-c="time_pct"]');
+  const speed = page.locator('[data-c="speedRmse_kmh"]');
+  await mode(page, "詳細");
+  await saved("{壊れたデータ");
+  await page.reload();
+  await expect(time).toHaveValue("5");
+  await saved('{"time_pct":"abc","speedRmse_kmh":3,"peakCurrent_pct":-1}');
+  await page.reload();
+  await expect(time).toHaveValue("5");
+  await expect(speed).toHaveValue("3");
+  await expect(page.locator('[data-c="peakCurrent_pct"]')).toHaveValue("10");
 });
 
 test("走行の再生：最後まで走ると、もう一度走らせられる", async ({ page }) => {
